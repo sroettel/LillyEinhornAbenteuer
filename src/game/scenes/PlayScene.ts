@@ -1,0 +1,304 @@
+import Phaser from 'phaser'
+import { COLLECTIBLES_PER_LEVEL, COLLECTIBLE_KINDS, getWorld, type CollectibleKind, type WorldId } from '../../config/worlds.ts'
+import { GAME_EVENTS, type StartWorldRequest, type TouchDirectionEvent } from '../events.ts'
+
+interface TrailPoint { x: number; y: number; startsSegment?: boolean }
+
+const MOVE_SPEED = 145
+const RAINBOW_COLORS = [0xf05d92, 0xf28b36, 0xffd45c, 0x4ec978, 0x45bfd0, 0x8c63bd] as const
+const TRAIL_COLLISION_DISTANCE = 30
+const SAFE_TRAIL_POINTS = 12
+
+export class PlayScene extends Phaser.Scene {
+  private player!: Phaser.Physics.Arcade.Image
+  private wings?: Phaser.GameObjects.Image
+  private crown?: Phaser.GameObjects.Image
+  private collectible?: Phaser.Physics.Arcade.Image
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
+  private background!: Phaser.GameObjects.Graphics
+  private trail!: Phaser.GameObjects.Graphics
+  private worldId: WorldId = 'meadow'
+  private collected = 0
+  private trailPoints: TrailPoint[] = []
+  private heading = new Phaser.Math.Vector2(1, 0)
+  private isGameOver = false
+  private startsNewTrailSegment = false
+
+  constructor() { super('play') }
+
+  init(data: Partial<StartWorldRequest>): void {
+    this.worldId = data.worldId ?? 'meadow'
+    this.collected = 0
+    this.trailPoints = []
+    this.heading.set(1, 0)
+    this.isGameOver = false
+    this.startsNewTrailSegment = false
+    this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(1).setScale(0.92) : undefined
+    this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(3).setScale(0.95) : undefined
+  }
+
+  create(): void {
+    this.background = this.add.graphics().setDepth(-10)
+    this.trail = this.add.graphics().setDepth(-1)
+    this.drawWorld()
+    this.player = this.physics.add.image(this.scale.width * 0.32, this.scale.height * 0.55, 'unicorn')
+    this.player.setDisplaySize(142, 141).setDepth(2)
+    this.player.body?.setSize(800, 790).setOffset(22, 25)
+    this.cursors = this.input.keyboard?.createCursorKeys() ?? ({} as Phaser.Types.Input.Keyboard.CursorKeys)
+    this.spawnCollectible()
+    this.game.events.emit(GAME_EVENTS.progress, this.collected)
+
+    const onTouch = (event: TouchDirectionEvent) => {
+      if (event.pressed) this.steer(event.direction)
+    }
+    const onResize = () => {
+      this.physics.world.setBounds(0, 0, this.scale.width, this.scale.height)
+      this.drawWorld()
+    }
+    this.game.events.on(GAME_EVENTS.touchDirection, onTouch)
+    this.scale.on(Phaser.Scale.Events.RESIZE, onResize)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(GAME_EVENTS.touchDirection, onTouch)
+      this.scale.off(Phaser.Scale.Events.RESIZE, onResize)
+    })
+  }
+
+  update(): void {
+    if (this.isGameOver) return
+
+    if (Phaser.Input.Keyboard.JustDown(this.cursors.left)) this.steer('left')
+    else if (Phaser.Input.Keyboard.JustDown(this.cursors.right)) this.steer('right')
+    else if (Phaser.Input.Keyboard.JustDown(this.cursors.up)) this.steer('up')
+    else if (Phaser.Input.Keyboard.JustDown(this.cursors.down)) this.steer('down')
+
+    this.player.setVelocity(this.heading.x * MOVE_SPEED, this.heading.y * MOVE_SPEED)
+    if (this.heading.x !== 0) this.player.setFlipX(this.heading.x < 0)
+    this.wrapPlayer()
+    this.updateCosmetics()
+    this.updateTrail()
+    if (this.hasCrossedTrail()) this.endGame()
+  }
+
+  collectForTest(): boolean {
+    if (!this.sys.isActive() || !this.physics?.add || !this.player?.active) return false
+    if (!this.collectible) this.spawnCollectible()
+    this.collect(true)
+    return true
+  }
+
+  getPlayerPositionForTest(): { x: number; y: number } {
+    return { x: this.player.x, y: this.player.y }
+  }
+
+  getPlayerAngleForTest(): number {
+    return this.player.angle
+  }
+
+  private drawWorld(): void {
+    const world = getWorld(this.worldId)
+    const width = this.scale.width
+    const height = this.scale.height
+    this.background.clear()
+    this.background.fillStyle(world.sky)
+    this.background.fillRect(0, 0, width, height)
+    this.background.fillStyle(world.ground)
+    this.background.fillEllipse(width / 2, height * 0.94, width * 1.28, height * 0.7)
+    this.background.fillStyle(0xffffff, 0.74)
+    for (let index = 0; index < 6; index += 1) {
+      const x = 60 + index * (width / 5)
+      const y = 70 + (index % 2) * 55
+      this.background.fillCircle(x, y, 28)
+      this.background.fillCircle(x + 28, y + 4, 21)
+    }
+    this.background.fillStyle(world.accent, 0.82)
+    for (let index = 0; index < 13; index += 1) {
+      const x = 24 + index * (width / 12)
+      this.background.fillCircle(x, height - 42 - (index % 3) * 12, 6)
+    }
+    if (this.worldId === 'candy') {
+      this.background.lineStyle(14, 0xffffff, 0.8)
+      for (let index = 0; index < 5; index += 1) {
+        const x = 80 + index * (width / 4.5)
+        this.background.lineBetween(x, height - 150, x, height - 62)
+        this.background.fillStyle(index % 2 === 0 ? 0xf05d92 : 0x8c63bd)
+        this.background.fillCircle(x, height - 170, 34)
+      }
+    }
+  }
+
+  private spawnCollectible(): void {
+    const world = getWorld(this.worldId)
+    const offset = COLLECTIBLE_KINDS.indexOf(world.collectible)
+    const kind: CollectibleKind = COLLECTIBLE_KINDS[(this.collected + offset) % COLLECTIBLE_KINDS.length]
+    const margin = 82
+    const controlsWidth = Math.min(250, this.scale.width * 0.36)
+    const maxX = Math.max(margin, this.scale.width - controlsWidth)
+    let x = margin
+    let y = margin + 60
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      x = Phaser.Math.Between(margin, Math.floor(maxX))
+      y = Phaser.Math.Between(margin + 40, Math.max(margin + 40, this.scale.height - margin))
+      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 180) break
+    }
+    this.collectible = this.physics.add.image(x, y, kind).setDepth(1)
+    this.collectible.setCircle(30).setImmovable(true)
+    this.tweens.add({ targets: this.collectible, angle: 10, scale: 1.12, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
+    this.physics.add.overlap(this.player, this.collectible, () => this.collect())
+  }
+
+  private collect(immediate = false): void {
+    if (!this.collectible?.active) return
+    const x = this.collectible.x
+    const y = this.collectible.y
+    this.collectible.destroy()
+    this.collectible = undefined
+    this.collected += 1
+    this.sparkle(x, y)
+    this.cameras.main.flash(120, 255, 244, 180, false)
+    this.game.events.emit(GAME_EVENTS.progress, this.collected)
+    this.game.events.emit(GAME_EVENTS.pickup, this.collected)
+    if (this.collected >= COLLECTIBLES_PER_LEVEL) {
+      this.player.setVelocity(0)
+      this.physics.pause()
+      this.game.events.emit(GAME_EVENTS.levelComplete, this.worldId)
+      return
+    }
+    if (immediate) this.spawnCollectible()
+    else this.time.delayedCall(300, () => this.spawnCollectible())
+  }
+
+  private updateCosmetics(): void {
+    if (this.wings) {
+      const wingOffsetX = this.player.flipX ? 44 : -44
+      this.wings.setPosition(this.player.x + wingOffsetX, this.player.y - 32)
+      this.wings.setFlipX(this.player.flipX)
+    }
+    if (this.crown) {
+      const crownOffsetX = this.player.flipX ? -38 : 38
+      this.crown.setPosition(this.player.x + crownOffsetX, this.player.y - 69)
+      this.crown.setFlipX(this.player.flipX)
+      this.crown.setAngle(this.player.flipX ? -6 : 6)
+    }
+  }
+
+  private steer(direction: TouchDirectionEvent['direction']): void {
+    const headings = {
+      up: { x: 0, y: -1 },
+      down: { x: 0, y: 1 },
+      left: { x: -1, y: 0 },
+      right: { x: 1, y: 0 },
+    }
+    const nextHeading = headings[direction]
+    if (this.heading.x * nextHeading.x + this.heading.y * nextHeading.y === -1) return
+    this.heading.set(nextHeading.x, nextHeading.y)
+  }
+
+  private sparkle(x: number, y: number): void {
+    for (let index = 0; index < 12; index += 1) {
+      const dot = this.add.circle(x, y, 5, index % 2 === 0 ? 0xffd45c : 0xffffff).setDepth(4)
+      const angle = (index / 12) * Math.PI * 2
+      this.tweens.add({ targets: dot, x: x + Math.cos(angle) * 74, y: y + Math.sin(angle) * 74, alpha: 0, scale: 0.2, duration: 520, ease: 'Cubic.out', onComplete: () => dot.destroy() })
+    }
+  }
+
+  private wrapPlayer(): void {
+    let wrapped = false
+    if (this.player.x < 0) {
+      this.player.x = this.scale.width
+      wrapped = true
+    } else if (this.player.x > this.scale.width) {
+      this.player.x = 0
+      wrapped = true
+    }
+    if (this.player.y < 0) {
+      this.player.y = this.scale.height
+      wrapped = true
+    } else if (this.player.y > this.scale.height) {
+      this.player.y = 0
+      wrapped = true
+    }
+    if (wrapped) this.startsNewTrailSegment = true
+  }
+
+  private updateTrail(): void {
+    if (this.game.loop.frame % 3 === 0) {
+      const nextPoint = {
+        x: this.player.x - this.heading.x * 50,
+        y: this.player.y - this.heading.y * 50 + 8,
+        startsSegment: this.startsNewTrailSegment,
+      }
+      const previousPoint = this.trailPoints.at(-1)
+      if (!previousPoint || Phaser.Math.Distance.BetweenPoints(previousPoint, nextPoint) > 3) {
+        this.trailPoints.push(nextPoint)
+        this.startsNewTrailSegment = false
+      }
+    }
+    const maxPoints = 18 + this.collected * 8
+    if (this.trailPoints.length > maxPoints) this.trailPoints.splice(0, this.trailPoints.length - maxPoints)
+    this.trail.clear()
+    this.drawTrailStripe(0xffffff, 46, 0, 0.24)
+    RAINBOW_COLORS.forEach((color, colorIndex) => {
+      this.drawTrailStripe(color, 7, colorIndex * 6 - 15, 0.96)
+    })
+  }
+
+  private hasCrossedTrail(): boolean {
+    const collisionPointCount = this.trailPoints.length - SAFE_TRAIL_POINTS
+    if (collisionPointCount < 2) return false
+    for (let index = 0; index < collisionPointCount; index += 1) {
+      if (Phaser.Math.Distance.BetweenPoints(this.player, this.trailPoints[index]) <= TRAIL_COLLISION_DISTANCE) return true
+    }
+    return false
+  }
+
+  private endGame(): void {
+    this.isGameOver = true
+    this.player.setVelocity(0)
+    this.physics.pause()
+    this.tweens.add({
+      targets: this.player,
+      angle: this.player.flipX ? -10 : 10,
+      duration: 90,
+      yoyo: true,
+      repeat: 3,
+      ease: 'Sine.inOut',
+      onComplete: () => {
+        this.player.setAngle(0)
+        this.game.events.emit(GAME_EVENTS.gameOver, this.worldId)
+      },
+    })
+  }
+
+  private drawTrailStripe(color: number, width: number, offsetY: number, alpha: number): void {
+    this.trail.lineStyle(width, color, alpha)
+    this.trail.beginPath()
+    this.trailPoints.forEach((_point, index) => {
+      const point = this.getOffsetTrailPoint(index, offsetY)
+      if (index === 0 || this.trailPoints[index].startsSegment) this.trail.moveTo(point.x, point.y)
+      else this.trail.lineTo(point.x, point.y)
+    })
+    this.trail.strokePath()
+
+    if (this.trailPoints.length > 0) {
+      const radius = width / 2
+      const first = this.getOffsetTrailPoint(0, offsetY)
+      const last = this.getOffsetTrailPoint(this.trailPoints.length - 1, offsetY)
+      this.trail.fillStyle(color, alpha)
+      this.trail.fillCircle(first.x, first.y, radius)
+      this.trail.fillCircle(last.x, last.y, radius)
+    }
+  }
+
+  private getOffsetTrailPoint(index: number, offset: number): TrailPoint {
+    const point = this.trailPoints[index]
+    const previous = this.trailPoints[Math.max(0, index - 1)]
+    const next = this.trailPoints[Math.min(this.trailPoints.length - 1, index + 1)]
+    const deltaX = next.x - previous.x
+    const deltaY = next.y - previous.y
+    const length = Math.hypot(deltaX, deltaY) || 1
+    return {
+      x: point.x - (deltaY / length) * offset,
+      y: point.y + (deltaX / length) * offset,
+    }
+  }
+}

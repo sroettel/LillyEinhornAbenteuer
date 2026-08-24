@@ -1,0 +1,259 @@
+import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+
+async function configureFirstRun(page: Page): Promise<void> {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Lillys Einhorn Abenteuer' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Lilly freut sich/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+  await expect(page.getByRole('heading', { name: 'Für Erwachsene' })).toBeVisible()
+  await page.getByLabel('PIN').fill('4826')
+  await page.getByLabel('Spielzeit').selectOption('0')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+}
+
+async function collectLevel(page: Page): Promise<void> {
+  for (let index = 0; index < 10; index += 1) {
+    await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.collect())).toBe(true)
+  }
+}
+
+async function expectCanvasHasColor(page: Page): Promise<void> {
+  const screenshot = await page.locator('canvas').screenshot()
+  const pixels = PNG.sync.read(screenshot).data
+  const colorCount = (() => {
+    const colors = new Set<string>()
+    const step = Math.max(4, Math.floor(pixels.length / 24_000 / 4) * 4)
+    for (let index = 0; index < pixels.length; index += step) {
+      if (pixels[index + 3] > 0) colors.add(`${pixels[index]}-${pixels[index + 1]}-${pixels[index + 2]}`)
+    }
+    return colors.size
+  })()
+  expect(colorCount).toBeGreaterThan(5)
+}
+
+async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
+  return page.evaluate(() => window.__LILLIS_TEST__!.playerPosition())
+}
+
+async function expectRainbowInRegion(
+  page: Page,
+  region: { left: number; right: number; top: number; bottom: number },
+): Promise<void> {
+  const screenshot = PNG.sync.read(await page.locator('canvas').screenshot())
+  const targets = [
+    [240, 93, 146], [242, 139, 54], [255, 212, 92],
+    [78, 201, 120], [69, 191, 208], [140, 99, 189],
+  ]
+  const matches = targets.map(() => 0)
+  const left = Math.max(0, Math.floor(region.left))
+  const right = Math.min(screenshot.width - 1, Math.floor(region.right))
+  const top = Math.max(0, Math.floor(region.top))
+  const bottom = Math.min(screenshot.height - 1, Math.floor(region.bottom))
+  for (let y = top; y <= bottom; y += 1) {
+    for (let x = left; x <= right; x += 1) {
+      const offset = (y * screenshot.width + x) * 4
+      targets.forEach((target, index) => {
+        if (
+          Math.abs(screenshot.data[offset] - target[0]) < 18 &&
+          Math.abs(screenshot.data[offset + 1] - target[1]) < 18 &&
+          Math.abs(screenshot.data[offset + 2] - target[2]) < 18
+        ) matches[index] += 1
+      })
+    }
+  }
+  expect(matches.every((count) => count > 10)).toBe(true)
+}
+
+test('desktop setup, menu and gameplay render correctly', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await configureFirstRun(page)
+  await expect(page.locator('[data-world]')).toHaveCount(3)
+  await expect(page.getByRole('button', { name: /Wolken/ })).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('desktop-menu.png'), fullPage: true })
+
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
+  const start = await playerPosition(page)
+  await expect.poll(async () => (await playerPosition(page)).x, { timeout: 6_000 }).toBeGreaterThan(start.x + 70)
+  const movingRight = await playerPosition(page)
+  expect(Math.abs(movingRight.y - start.y)).toBeLessThan(4)
+  await expectRainbowInRegion(page, {
+    left: start.x + 2,
+    right: movingRight.x - 8,
+    top: movingRight.y - 16,
+    bottom: movingRight.y + 42,
+  })
+  await page.getByRole('button', { name: 'Nach oben' }).click()
+  const turnedAt = await playerPosition(page)
+  await expect.poll(async () => (await playerPosition(page)).y, { timeout: 6_000 }).toBeLessThan(turnedAt.y - 35)
+  const movingUp = await playerPosition(page)
+  expect(Math.abs(movingUp.x - turnedAt.x)).toBeLessThan(4)
+  await expectRainbowInRegion(page, {
+    left: movingUp.x - 34,
+    right: movingUp.x + 34,
+    top: movingUp.y + 2,
+    bottom: turnedAt.y - 2,
+  })
+  await expectCanvasHasColor(page)
+  const controlSizes = await page.locator('.control-button').evaluateAll((buttons) => buttons.map((button) => {
+    const rect = button.getBoundingClientRect()
+    return Math.min(rect.width, rect.height)
+  }))
+  expect(Math.min(...controlSizes)).toBeGreaterThanOrEqual(64)
+  await page.screenshot({ path: testInfo.outputPath('desktop-game.png'), fullPage: true })
+})
+
+test('mobile portrait keeps controls and canvas in view', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await configureFirstRun(page)
+  await page.screenshot({ path: testInfo.outputPath('mobile-menu.png'), fullPage: true })
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await expectCanvasHasColor(page)
+  const viewportFit = await page.locator('.controls').evaluate((controls) => {
+    const rect = controls.getBoundingClientRect()
+    return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+  })
+  expect(viewportFit).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('mobile-game.png'), fullPage: true })
+})
+
+test('opposite directions are ignored while side turns remain available', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+
+  const start = await playerPosition(page)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await playerPosition(page)).x).toBeGreaterThan(start.x + 45)
+  const afterKeyboardReverse = await playerPosition(page)
+  expect(Math.abs(afterKeyboardReverse.y - start.y)).toBeLessThan(4)
+
+  await page.getByRole('button', { name: 'Nach links' }).click()
+  await expect.poll(async () => (await playerPosition(page)).x).toBeGreaterThan(afterKeyboardReverse.x + 45)
+  const afterTouchReverse = await playerPosition(page)
+  expect(Math.abs(afterTouchReverse.y - start.y)).toBeLessThan(4)
+
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(async () => (await playerPosition(page)).y).toBeLessThan(afterTouchReverse.y - 35)
+  expect(Math.abs((await playerPosition(page)).x - afterTouchReverse.x)).toBeLessThan(8)
+})
+
+test('leaving the screen wraps the unicorn across both axes', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 640, height: 560 })
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+
+  await expect.poll(async () => (await playerPosition(page)).x, { timeout: 8_000, intervals: [20] }).toBeLessThan(70)
+  const wrapped = await playerPosition(page)
+  await expect.poll(async () => (await playerPosition(page)).x, { timeout: 3_000 }).toBeGreaterThan(wrapped.x + 35)
+  await page.getByRole('button', { name: 'Nach unten' }).click()
+  await expect.poll(async () => (await playerPosition(page)).y, { timeout: 6_000, intervals: [20] }).toBeLessThan(60)
+  const wrappedVertically = await playerPosition(page)
+  await expect.poll(async () => (await playerPosition(page)).y, { timeout: 3_000 }).toBeGreaterThan(wrappedVertically.y + 35)
+  await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Oh, der Regenbogen!' })).toHaveCount(0)
+})
+
+test('crossing the rainbow ends the game and allows a retry', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  for (let index = 0; index < 6; index += 1) {
+    await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.collect())).toBe(true)
+  }
+
+  const start = await playerPosition(page)
+  await expect.poll(async () => (await playerPosition(page)).x, { intervals: [20] }).toBeGreaterThan(start.x + 100)
+  await page.getByRole('button', { name: 'Nach oben' }).click()
+  await expect.poll(async () => (await playerPosition(page)).y, { intervals: [20] }).toBeLessThan(start.y - 80)
+  await page.getByRole('button', { name: 'Nach links' }).click()
+  await expect.poll(async () => (await playerPosition(page)).x, { intervals: [20] }).toBeLessThan(start.x + 20)
+  await page.getByRole('button', { name: 'Nach unten' }).click()
+
+  await expect.poll(
+    () => page.evaluate(() => Math.abs(window.__LILLIS_TEST__?.playerAngle() ?? 0)),
+    { timeout: 8_000, intervals: [20] },
+  ).toBeGreaterThan(2)
+  await expect(page.getByRole('heading', { name: 'Oh, der Regenbogen!' })).toBeVisible({ timeout: 8_000 })
+  await expect(page.getByText('Das Spiel ist vorbei.')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('rainbow-game-over.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Noch einmal' }).click()
+  await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
+  await expect(page.locator('.progress-dot.is-filled')).toHaveCount(0)
+})
+
+test('three worlds unlock in order and cosmetics persist', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  await page.getByRole('button', { name: 'Nächste Welt' }).click()
+  await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
+  await collectLevel(page)
+  await page.getByRole('button', { name: 'Nächste Welt' }).click()
+  await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Alles geschafft!' })).toBeVisible()
+  await page.getByRole('button', { name: 'Zum Menü' }).click()
+  await expect(page.getByRole('button', { name: /Wiese, geschafft/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /Wolken, geschafft/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /Zuckerland, geschafft/ })).toBeEnabled()
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lillis-einhorn-state') ?? '{}'))
+  expect(saved.cosmetics).toEqual({ wings: true, crown: true })
+  expect(saved.totalCollected).toBe(30)
+})
+
+test('expired timer waits for the next pickup and requires the parent PIN', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+  await page.getByLabel('PIN').fill('4826')
+  await page.getByLabel('Spielzeit').selectOption('10')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await page.evaluate(() => window.__LILLIS_TEST__?.expireTimer())
+  await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
+  await page.evaluate(() => window.__LILLIS_TEST__?.collect())
+  await expect(page.getByRole('heading', { name: 'Zeit für eine Pause' })).toBeVisible()
+  await page.getByRole('button', { name: 'Elternbereich' }).click()
+  await page.getByLabel('PIN').fill('4826')
+  await page.getByRole('button', { name: 'Öffnen' }).click()
+  await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+})
+
+test('pink splash leads into an existing profile', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => {
+    localStorage.setItem('lillis-einhorn-state', JSON.stringify({
+      version: 1,
+      completedWorlds: [],
+      totalCollected: 0,
+      cosmetics: { wings: false, crown: false },
+      equipped: { wings: false, crown: false },
+      audio: { muted: true },
+      parent: { pinSalt: '00', pinHash: '00', timerMinutes: 10 },
+    }))
+  })
+  await page.goto('/')
+  const splash = page.locator('.splash-screen')
+  await expect(splash).toBeVisible()
+  const portrait = page.getByRole('img', { name: /Lilly freut sich/ })
+  await expect(portrait).toBeVisible()
+  await expect.poll(() => portrait.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(1024)
+  const desktopScreenshot = PNG.sync.read(await page.screenshot({ path: testInfo.outputPath('pink-splash-desktop.png'), fullPage: true }))
+  const cornerOffset = (20 * desktopScreenshot.width + 20) * 4
+  expect(desktopScreenshot.data[cornerOffset]).toBeGreaterThan(220)
+  expect(desktopScreenshot.data[cornerOffset] - desktopScreenshot.data[cornerOffset + 1]).toBeGreaterThan(30)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('heading', { name: 'Lillys Einhorn Abenteuer' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('pink-splash-mobile.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+  await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+  await expect(page.getByText('Das Regenbogeneinhorn', { exact: true })).toBeVisible()
+})

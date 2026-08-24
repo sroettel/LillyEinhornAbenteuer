@@ -1,0 +1,26 @@
+{
+  "name": "lilliseinhorn",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/pngjs": "^6.0.5",
+    "jsdom": "^30.0.1",
+    "pngjs": "^7.0.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^5.0.0-rc.1"
+  },
+  "dependencies": {
+    "lucide": "^1.31.0",
+    "phaser": "3.90.0"
+  }
+}
