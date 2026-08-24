@@ -2,8 +2,6 @@
 
 Ein kleines, responsives Browser-Spiel, in dem Lilly mit ihrem Regenbogeneinhorn Schätze sammelt und neue Welten sowie Schmuck freischaltet.
 
-![Lilly freut sich auf ihr Einhorn-Abenteuer](public/assets/LillyReady.png)
-
 ## Spielprinzip
 
 Das Einhorn bewegt sich ohne Unterbrechung durch die aktuelle Welt und hinterlässt eine Regenbogenspur. Sammle zehn Schätze, um die Welt abzuschließen. Wird die eigene Regenbogenspur gekreuzt, endet die Runde und kann direkt neu gestartet werden.
