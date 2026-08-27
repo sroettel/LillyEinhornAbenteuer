@@ -6,7 +6,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image('unicorn', '/assets/Einhorn.png')
+    this.load.image('unicorn', `${import.meta.env.BASE_URL}assets/Einhorn.png`)
   }
 
   create(): void {

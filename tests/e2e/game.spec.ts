@@ -13,6 +13,24 @@ async function configureFirstRun(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
 }
 
+test('credits provide music attribution and third-party notices', async ({ page }) => {
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: 'Credits und Lizenzen' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Credits & Lizenzen' })).toBeVisible()
+  await expect(page.getByText('“Morning” Kevin MacLeod (incompetech.com)')).toBeVisible()
+  await expect(page.getByText('Licensed under Creative Commons: By Attribution 4.0')).toBeVisible()
+
+  const notices = page.getByRole('link', { name: 'Vollständige Drittanbieterhinweise öffnen' })
+  await expect(notices).toHaveAttribute('href', /THIRD_PARTY_NOTICES\.txt$/)
+  const response = await page.request.get(await notices.getAttribute('href') ?? '')
+  expect(response.ok()).toBe(true)
+  expect(await response.text()).toContain('PHASER 3.90.0')
+
+  await page.getByRole('button', { name: 'Zurück' }).click()
+  await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+})
+
 async function collectLevel(page: Page): Promise<void> {
   for (let index = 0; index < 10; index += 1) {
     await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.collect())).toBe(true)

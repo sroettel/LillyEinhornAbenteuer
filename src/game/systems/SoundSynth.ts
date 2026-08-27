@@ -5,7 +5,7 @@ export class SoundSynth {
 
   constructor(muted: boolean) {
     this.muted = muted
-    this.melody = new Audio('/assets/Morning.mp3')
+    this.melody = new Audio(`${import.meta.env.BASE_URL}assets/Morning.mp3`)
     this.melody.loop = true
     this.melody.muted = muted
     this.melody.volume = 0.28

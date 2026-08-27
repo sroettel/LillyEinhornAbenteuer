@@ -82,10 +82,20 @@ src/ui/               Menüs, HUD und Elternbereich
 tests/e2e/            Playwright-Browsertests
 ```
 
-## Musik
+## Credits und Lizenzen
 
-Die Hintergrundmusik `Morning.mp3` stammt aus dem Katalog von [incompetech Music](https://incompetech.com/music/royalty-free/music.html).
+**Musik:** “Morning” Kevin MacLeod ([incompetech.com](https://incompetech.com/music/royalty-free/music.html)). Lizenziert unter [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Die Aufnahme wird unverändert als Hintergrundmusik verwendet.
+
+**Bilder:** `Einhorn.png` und `LillyReady.png` wurden vom Projektinhaber mit Copilot-KI-Bildgenerierung erstellt, ausgewählt und für dieses private Projekt eingebunden.
+
+Die vollständigen Hinweise und Lizenztexte für Phaser, EventEmitter3, Lucide/Feather und die Musik stehen in [`public/THIRD_PARTY_NOTICES.txt`](public/THIRD_PARTY_NOTICES.txt). Sie sind außerdem über den Info-Button im Spiel erreichbar.
+
+## Rechte
+
+Copyright (c) 2026 Sebastian Roettel. Alle Rechte vorbehalten. Es wird keine allgemeine Lizenz zur Wiederverwendung des ursprünglichen Quellcodes oder der ursprünglichen Projektinhalte erteilt. Ausgenommen sind ausdrücklich gekennzeichnete Drittanbieter-Komponenten und die Musik; für sie gelten ihre jeweiligen Lizenzen. Einzelheiten stehen in [`LICENSE`](LICENSE).
+
+Die mit Copilot erstellten Bilder werden transparent als KI-generiert ausgewiesen. Es wird keine Garantie exklusiver Rechte an den generierten Bildelementen erklärt.
 
 ## Hinweis
 
-Das Projekt ist als persönliches, nichtkommerzielles Spiel angelegt. Für eine Weitergabe oder andere Nutzung müssen die Lizenzbedingungen aller enthaltenen Medien und Abhängigkeiten separat beachtet werden.
+Das Projekt ist als persönliches, nichtkommerzielles Spiel angelegt. GitHub Pages stellt es dennoch öffentlich bereit; die Lizenz- und Attributionshinweise werden deshalb zusammen mit der Anwendung ausgeliefert.

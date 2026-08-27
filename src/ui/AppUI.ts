@@ -1,7 +1,7 @@
 import type Phaser from 'phaser'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Home, LockKeyhole,
-  Feather, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX,
+  Feather, Info, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX,
   createIcons,
 } from 'lucide'
 import { COLLECTIBLES_PER_LEVEL, getNextWorld, isWorldUnlocked, WORLDS, type WorldId } from '../config/worlds.ts'
@@ -11,7 +11,8 @@ import { createPinCredentials, isValidPin, verifyPin } from '../state/ParentPin.
 import { loadState, saveState } from '../state/SaveStore.ts'
 import { clearSessionTimer, getSessionDeadline, isSessionExpired } from '../state/SessionTimer.ts'
 
-const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Feather, Home, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX }
+const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Feather, Home, Info, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX }
+const ASSET_BASE = import.meta.env.BASE_URL
 
 export class AppUI {
   private game: Phaser.Game
@@ -66,7 +67,7 @@ export class AppUI {
   }
 
   private showSplash(): void {
-    this.render(`<section class="splash-screen" aria-labelledby="splash-title"><div class="splash-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div><div class="splash-content"><img class="splash-portrait" src="/assets/LillyReady.png" alt="Lilly freut sich auf ihr Einhorn-Abenteuer"><h1 id="splash-title">Lillys Einhorn Abenteuer</h1><button class="splash-start" type="button" aria-label="Abenteuer starten" title="Abenteuer starten"><i data-lucide="play"></i></button></div></section>`)
+    this.render(`<section class="splash-screen" aria-labelledby="splash-title"><div class="splash-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span></div><div class="splash-content"><img class="splash-portrait" src="${ASSET_BASE}assets/LillyReady.png" alt="Lilly freut sich auf ihr Einhorn-Abenteuer"><h1 id="splash-title">Lillys Einhorn Abenteuer</h1><button class="splash-start" type="button" aria-label="Abenteuer starten" title="Abenteuer starten"><i data-lucide="play"></i></button></div></section>`)
     this.root.querySelector<HTMLButtonElement>('.splash-start')?.addEventListener('click', () => {
       if (this.state.parent.pinHash) this.showMenu()
       else this.showParentSetup()
@@ -97,9 +98,10 @@ export class AppUI {
       const symbol = ['🌼', '☁', '🍭'][index]
       return `<button class="world-button world-${world.id}" type="button" data-world="${world.id}" ${unlocked ? '' : 'disabled'} aria-label="${world.name}${complete ? ', geschafft' : unlocked ? '' : ', gesperrt'}"><span class="world-symbol">${unlocked ? symbol : '<i data-lucide="lock-keyhole"></i>'}</span><strong>${world.name}</strong><span class="world-status">${complete ? '★' : unlocked ? '●' : '○'}</span></button>`
     }).join('')
-    this.render(`<section class="menu-screen"><header class="title-block"><span class="eyebrow">Ein kleines Abenteuer für</span><h1>Lilly</h1><p>Das Regenbogeneinhorn</p></header><div class="world-grid">${worldButtons}</div><a class="music-attribution" href="https://incompetech.com/music/royalty-free/music.html" target="_blank" rel="noopener noreferrer">incompetech Music</a><footer class="menu-tools"><button class="icon-button" type="button" data-action="cosmetics" aria-label="Einhorn schmücken" title="Einhorn schmücken"><i data-lucide="sparkles"></i></button><button class="icon-button" type="button" data-action="mute" aria-label="Ton umschalten" title="Ton umschalten"><i data-lucide="${this.state.audio.muted ? 'volume-x' : 'volume-2'}"></i></button><button class="icon-button" type="button" data-action="settings" aria-label="Eltern-Einstellungen" title="Eltern-Einstellungen"><i data-lucide="settings"></i></button></footer></section>`)
+    this.render(`<section class="menu-screen"><header class="title-block"><span class="eyebrow">Ein kleines Abenteuer für</span><h1>Lilly</h1><p>Das Regenbogeneinhorn</p></header><div class="world-grid">${worldButtons}</div><footer class="menu-tools"><button class="icon-button" type="button" data-action="cosmetics" aria-label="Einhorn schmücken" title="Einhorn schmücken"><i data-lucide="sparkles"></i></button><button class="icon-button" type="button" data-action="mute" aria-label="Ton umschalten" title="Ton umschalten"><i data-lucide="${this.state.audio.muted ? 'volume-x' : 'volume-2'}"></i></button><button class="icon-button" type="button" data-action="credits" aria-label="Credits und Lizenzen" title="Credits und Lizenzen"><i data-lucide="info"></i></button><button class="icon-button" type="button" data-action="settings" aria-label="Eltern-Einstellungen" title="Eltern-Einstellungen"><i data-lucide="settings"></i></button></footer></section>`)
     this.root.querySelectorAll<HTMLButtonElement>('[data-world]').forEach((button) => button.addEventListener('click', () => this.startWorld(button.dataset.world as WorldId)))
     this.root.querySelector<HTMLButtonElement>('[data-action="mute"]')?.addEventListener('click', () => this.toggleMute())
+    this.root.querySelector<HTMLButtonElement>('[data-action="credits"]')?.addEventListener('click', () => this.showCredits())
     this.root.querySelector<HTMLButtonElement>('[data-action="settings"]')?.addEventListener('click', () => this.showPinPrompt(() => this.showParentPanel()))
     this.root.querySelector<HTMLButtonElement>('[data-action="cosmetics"]')?.addEventListener('click', () => this.showCosmetics())
   }
@@ -198,6 +200,11 @@ export class AppUI {
     this.root.querySelector<HTMLButtonElement>('[data-action="pause"]')?.addEventListener('click', () => this.showPause(worldId))
     this.root.querySelector<HTMLButtonElement>('[data-action="mute"]')?.addEventListener('click', () => this.toggleMute())
     this.sound.startMelody()
+  }
+
+  private showCredits(): void {
+    this.render(`<section class="screen-overlay credits-screen" aria-labelledby="credits-title"><div class="choice-panel credits-panel"><h1 id="credits-title">Credits &amp; Lizenzen</h1><div class="credits-content"><section><h2>Musik</h2><p><strong>“Morning” Kevin MacLeod (incompetech.com)</strong><br>Licensed under Creative Commons: By Attribution 4.0<br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">creativecommons.org/licenses/by/4.0</a><br><a href="https://incompetech.com/music/royalty-free/music.html" target="_blank" rel="noopener noreferrer">Quelle: incompetech Music</a></p><p>Die Aufnahme wird unverändert als Hintergrundmusik verwendet.</p></section><section><h2>Bilder</h2><p><code>Einhorn.png</code> und <code>LillyReady.png</code> wurden vom Projektinhaber mit Copilot-KI-Bildgenerierung erstellt, ausgewählt und für dieses private Projekt eingebunden.</p></section><section><h2>Software</h2><p>Das Spiel verwendet Phaser, Lucide/Feather und EventEmitter3 unter ihren jeweiligen Open-Source-Lizenzen.</p><p><a href="${ASSET_BASE}THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">Vollständige Drittanbieterhinweise öffnen</a></p></section></div><button class="round-action" data-action="home" type="button" aria-label="Zurück"><i data-lucide="home"></i></button></div></section>`)
+    this.root.querySelector<HTMLButtonElement>('[data-action="home"]')?.addEventListener('click', () => this.showMenu())
   }
 
   private showCosmetics(): void {

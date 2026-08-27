@@ -391,15 +391,6 @@ svg {
   gap: 12px;
 }
 
-.music-attribution {
-  position: absolute;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  left: max(30px, env(safe-area-inset-left));
-  color: #365f64;
-  font-size: 13px;
-  pointer-events: auto;
-}
-
 .icon-button,
 .round-action {
   display: grid;
@@ -576,6 +567,47 @@ svg {
   margin: 0 auto;
 }
 
+.credits-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 680px);
+  max-height: min(88svh, 760px);
+}
+
+.credits-content {
+  min-height: 0;
+  margin: 8px 0 24px;
+  padding-right: 10px;
+  overflow-y: auto;
+  color: #263d42;
+  line-height: 1.45;
+}
+
+.credits-content section + section {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #d8e8e5;
+}
+
+.credits-content h2 {
+  margin: 0 0 8px;
+  color: #286a70;
+  font-size: 20px;
+}
+
+.credits-content p {
+  margin: 8px 0 0;
+}
+
+.credits-content a {
+  color: #a82d59;
+  overflow-wrap: anywhere;
+}
+
+.credits-content code {
+  font-size: 0.9em;
+}
+
 .celebration,
 .game-over,
 .rest-screen,
@@ -667,7 +699,6 @@ svg {
   .world-button strong { font-size: 16px; }
   .world-status { font-size: 18px; }
   .menu-tools { bottom: 10px; }
-  .music-attribution { bottom: 14px; }
 }
 
 @media (max-width: 520px) {
