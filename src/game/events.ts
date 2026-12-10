@@ -11,6 +11,7 @@ export interface StartWorldRequest {
   worldId: import('../config/worlds.ts').WorldId
   wings: boolean
   crown: boolean
+  increasingSpeed: boolean
 }
 
 export interface TouchDirectionEvent {

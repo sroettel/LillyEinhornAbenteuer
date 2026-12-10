@@ -88,7 +88,7 @@ test('desktop setup, menu and gameplay render correctly', async ({ page }, testI
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await configureFirstRun(page)
-  await expect(page.locator('[data-world]')).toHaveCount(3)
+  await expect(page.locator('[data-world]')).toHaveCount(4)
   await expect(page.getByRole('button', { name: /Wolken/ })).toBeDisabled()
   await page.screenshot({ path: testInfo.outputPath('desktop-menu.png'), fullPage: true })
 
@@ -127,6 +127,7 @@ test('desktop setup, menu and gameplay render correctly', async ({ page }, testI
 test('mobile portrait keeps controls and canvas in view', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await configureFirstRun(page)
+  await expect(page.getByRole('button', { name: 'Sternenland, gesperrt' })).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: testInfo.outputPath('mobile-menu.png'), fullPage: true })
   await page.getByRole('button', { name: /^Wiese/ }).click()
   await expectCanvasHasColor(page)
@@ -205,9 +206,10 @@ test('crossing the rainbow ends the game and allows a retry', async ({ page }, t
   await expect(page.locator('.progress-dot.is-filled')).toHaveCount(0)
 })
 
-test('three worlds unlock in order and cosmetics persist', async ({ page }) => {
+test('four worlds unlock in order and cosmetics persist', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await configureFirstRun(page)
+  await expect(page.getByRole('button', { name: 'Sternenland, gesperrt' })).toBeDisabled()
   await page.getByRole('button', { name: /^Wiese/ }).click()
   await collectLevel(page)
   await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
@@ -216,15 +218,62 @@ test('three worlds unlock in order and cosmetics persist', async ({ page }) => {
   await collectLevel(page)
   await page.getByRole('button', { name: 'Nächste Welt' }).click()
   await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  await page.getByRole('button', { name: 'Nächste Welt' }).click()
+  await collectLevel(page)
   await expect(page.getByRole('heading', { name: 'Alles geschafft!' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Nächste Welt' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Zum Menü' }).click()
   await expect(page.getByRole('button', { name: /Wiese, geschafft/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /Wolken, geschafft/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /Zuckerland, geschafft/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Sternenland, geschafft' })).toBeEnabled()
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('lillis-einhorn-state') ?? '{}'))
   expect(saved.cosmetics).toEqual({ wings: true, crown: true })
-  expect(saved.totalCollected).toBe(30)
+  expect(saved.completedWorlds).toEqual(['meadow', 'clouds', 'candy', 'starlight'])
+  expect(saved.totalCollected).toBe(40)
+})
+
+test('increasing speed persists and can be turned off in parent settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await configureFirstRun(page)
+
+  const openSettings = async () => {
+    await page.getByRole('button', { name: 'Eltern-Einstellungen' }).click()
+    await page.getByLabel('PIN').fill('4826')
+    await page.getByRole('button', { name: 'Öffnen' }).click()
+  }
+  const speedOption = page.getByRole('checkbox', { name: 'Steigendes Tempo' })
+  const expectSpeed = async (speed: number) => {
+    await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBe(speed)
+  }
+
+  await openSettings()
+  await expect(speedOption).not.toBeChecked()
+  await speedOption.check()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await expectSpeed(145)
+  for (const speed of [160, 175, 190]) {
+    await collectLevel(page)
+    await page.getByRole('button', { name: 'Nächste Welt' }).click()
+    await expectSpeed(speed)
+  }
+
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.getByRole('button', { name: 'Zum Menü' }).click()
+  await openSettings()
+  await expect(speedOption).toBeChecked()
+  await speedOption.uncheck()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+  await page.getByRole('button', { name: 'Sternenland', exact: true }).click()
+  await expectSpeed(145)
 })
 
 test('expired timer waits for the next pickup and requires the parent PIN', async ({ page }) => {

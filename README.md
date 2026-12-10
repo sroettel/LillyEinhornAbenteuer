@@ -6,11 +6,12 @@ Ein kleines, responsives Browser-Spiel, in dem Lilly mit ihrem Regenbogeneinhorn
 
 Das Einhorn bewegt sich ohne Unterbrechung durch die aktuelle Welt und hinterlässt eine Regenbogenspur. Sammle zehn Schätze, um die Welt abzuschließen. Wird die eigene Regenbogenspur gekreuzt, endet die Runde und kann direkt neu gestartet werden.
 
-Das Abenteuer besteht aus drei aufeinanderfolgenden Welten:
+Das Abenteuer besteht aus vier aufeinanderfolgenden Welten:
 
 1. **Wiese** - schaltet die Flügel frei
 2. **Wolken** - schaltet die Krone frei
-3. **Zuckerland** - schließt das Abenteuer ab
+3. **Zuckerland** - schaltet Sternenland frei
+4. **Sternenland** - schließt das Abenteuer unter einem funkelnden Nachthimmel ab
 
 Freigeschaltete Flügel und Kronen können im Menü angelegt werden. Fortschritt, Audioeinstellung und Schmuckauswahl werden lokal im Browser gespeichert.
 
@@ -26,6 +27,8 @@ Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 ## Elternbereich
 
 Beim ersten Start wird eine vierstellige PIN eingerichtet. Darüber kann eine Spielzeit von 5, 10, 15 oder 20 Minuten festgelegt oder das Zeitlimit deaktiviert werden. Nach Ablauf der Zeit erscheint eine Pausenansicht, die nur über den Elternbereich aufgehoben werden kann.
+
+Mit **Steigendes Tempo** wird das Einhorn ab der zweiten Welt mit jeder Welt etwas schneller. Die Option ist standardmäßig aus und wird lokal gespeichert. Ohne sie bleibt das Tempo in allen Welten gleich.
 
 Die PIN wird nicht im Klartext gespeichert. Der Browser speichert ausschließlich einen lokal erzeugten Salt und einen SHA-256-Hash. Es werden keine Spiel- oder PIN-Daten an einen Server übertragen.
 

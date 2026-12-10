@@ -11,6 +11,7 @@ export interface GameState {
     pinSalt: string
     pinHash: string
     timerMinutes: number
+    increasingSpeed: boolean
   }
 }
 
@@ -21,5 +22,5 @@ export const DEFAULT_GAME_STATE: GameState = {
   cosmetics: { wings: false, crown: false },
   equipped: { wings: false, crown: false },
   audio: { muted: false },
-  parent: { pinSalt: '', pinHash: '', timerMinutes: 10 },
+  parent: { pinSalt: '', pinHash: '', timerMinutes: 10, increasingSpeed: false },
 }

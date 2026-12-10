@@ -1,10 +1,11 @@
 import Phaser from 'phaser'
-import { COLLECTIBLES_PER_LEVEL, COLLECTIBLE_KINDS, getWorld, type CollectibleKind, type WorldId } from '../../config/worlds.ts'
+import { COLLECTIBLES_PER_LEVEL, COLLECTIBLE_KINDS, getWorld, WORLDS, type CollectibleKind, type WorldId } from '../../config/worlds.ts'
 import { GAME_EVENTS, type StartWorldRequest, type TouchDirectionEvent } from '../events.ts'
 
 interface TrailPoint { x: number; y: number; startsSegment?: boolean }
 
-const MOVE_SPEED = 145
+const BASE_MOVE_SPEED = 145
+const MOVE_SPEED_PER_WORLD = 15
 const RAINBOW_COLORS = [0xf05d92, 0xf28b36, 0xffd45c, 0x4ec978, 0x45bfd0, 0x8c63bd] as const
 const TRAIL_COLLISION_DISTANCE = 30
 const SAFE_TRAIL_POINTS = 12
@@ -18,6 +19,7 @@ export class PlayScene extends Phaser.Scene {
   private background!: Phaser.GameObjects.Graphics
   private trail!: Phaser.GameObjects.Graphics
   private worldId: WorldId = 'meadow'
+  private moveSpeed = BASE_MOVE_SPEED
   private collected = 0
   private trailPoints: TrailPoint[] = []
   private heading = new Phaser.Math.Vector2(1, 0)
@@ -28,6 +30,8 @@ export class PlayScene extends Phaser.Scene {
 
   init(data: Partial<StartWorldRequest>): void {
     this.worldId = data.worldId ?? 'meadow'
+    const worldIndex = WORLDS.findIndex((world) => world.id === this.worldId)
+    this.moveSpeed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
     this.collected = 0
     this.trailPoints = []
     this.heading.set(1, 0)
@@ -71,7 +75,7 @@ export class PlayScene extends Phaser.Scene {
     else if (Phaser.Input.Keyboard.JustDown(this.cursors.up)) this.steer('up')
     else if (Phaser.Input.Keyboard.JustDown(this.cursors.down)) this.steer('down')
 
-    this.player.setVelocity(this.heading.x * MOVE_SPEED, this.heading.y * MOVE_SPEED)
+    this.player.setVelocity(this.heading.x * this.moveSpeed, this.heading.y * this.moveSpeed)
     if (this.heading.x !== 0) this.player.setFlipX(this.heading.x < 0)
     this.wrapPlayer()
     this.updateCosmetics()
@@ -94,6 +98,10 @@ export class PlayScene extends Phaser.Scene {
     return this.player.angle
   }
 
+  getPlayerSpeedForTest(): number {
+    return this.sys.isActive() ? this.player.body?.velocity.length() ?? 0 : 0
+  }
+
   private drawWorld(): void {
     const world = getWorld(this.worldId)
     const width = this.scale.width
@@ -103,12 +111,16 @@ export class PlayScene extends Phaser.Scene {
     this.background.fillRect(0, 0, width, height)
     this.background.fillStyle(world.ground)
     this.background.fillEllipse(width / 2, height * 0.94, width * 1.28, height * 0.7)
-    this.background.fillStyle(0xffffff, 0.74)
-    for (let index = 0; index < 6; index += 1) {
-      const x = 60 + index * (width / 5)
-      const y = 70 + (index % 2) * 55
-      this.background.fillCircle(x, y, 28)
-      this.background.fillCircle(x + 28, y + 4, 21)
+    if (world.id === 'starlight') {
+      this.drawStarrySky(width, height, world.sky, world.accent)
+    } else {
+      this.background.fillStyle(0xffffff, 0.74)
+      for (let index = 0; index < 6; index += 1) {
+        const x = 60 + index * (width / 5)
+        const y = 70 + (index % 2) * 55
+        this.background.fillCircle(x, y, 28)
+        this.background.fillCircle(x + 28, y + 4, 21)
+      }
     }
     this.background.fillStyle(world.accent, 0.82)
     for (let index = 0; index < 13; index += 1) {
@@ -124,6 +136,27 @@ export class PlayScene extends Phaser.Scene {
         this.background.fillCircle(x, height - 170, 34)
       }
     }
+  }
+
+  private drawStarrySky(width: number, height: number, sky: number, accent: number): void {
+    this.background.fillStyle(accent)
+    for (let index = 0; index < 18; index += 1) {
+      const x = width * ((index + 0.5) / 18)
+      const y = height * (0.1 + ((index * 7) % 17) * 0.026)
+      if (index % 3 === 0) {
+        this.background.fillTriangle(x - 7, y, x + 7, y, x, y - 10)
+        this.background.fillTriangle(x - 7, y, x + 7, y, x, y + 10)
+      } else {
+        this.background.fillCircle(x, y, 2 + (index % 2))
+      }
+    }
+
+    const moonX = width * 0.77
+    const moonY = height * 0.27
+    const radius = Math.min(56, Math.min(width, height) * 0.075)
+    this.background.fillCircle(moonX, moonY, radius)
+    this.background.fillStyle(sky)
+    this.background.fillCircle(moonX + radius * 0.45, moonY - radius * 0.3, radius * 0.9)
   }
 
   private spawnCollectible(): void {

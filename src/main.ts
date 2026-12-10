@@ -20,6 +20,7 @@ if (import.meta.env.MODE === 'test') {
     expireTimer: () => ui.expireTimerForTest(),
     playerAngle: () => (game.scene.getScene('play') as PlayScene).getPlayerAngleForTest(),
     playerPosition: () => (game.scene.getScene('play') as PlayScene).getPlayerPositionForTest(),
+    playerSpeed: () => (game.scene.getScene('play') as PlayScene).getPlayerSpeedForTest(),
   }
 }
 
@@ -35,6 +36,7 @@ declare global {
       expireTimer: () => void
       playerAngle: () => number
       playerPosition: () => { x: number; y: number }
+      playerSpeed: () => number
     }
   }
 }

@@ -32,6 +32,14 @@ describe('game state', () => {
     expect(state.completedWorlds).toEqual(['meadow'])
     expect(state.equipped.crown).toBe(false)
     expect(state.parent.timerMinutes).toBe(10)
+    expect(state.parent.increasingSpeed).toBe(false)
+  })
+
+  it('unlocks starlight from an existing save that completed candy land', () => {
+    localStorage.setItem('lillis-einhorn-state', JSON.stringify({ version: 1, completedWorlds: ['meadow', 'clouds', 'candy'], totalCollected: 30 }))
+    const state = loadState()
+    expect(isWorldUnlocked('starlight', state.completedWorlds)).toBe(true)
+    expect(state.completedWorlds).not.toContain('starlight')
   })
 })
 
@@ -63,13 +71,15 @@ describe('session timer', () => {
 })
 
 describe('world progression', () => {
-  it('unlocks worlds linearly and ends after candy land', () => {
+  it('unlocks worlds linearly and ends after starlight', () => {
     expect(isWorldUnlocked('meadow', [])).toBe(true)
     expect(isWorldUnlocked('clouds', [])).toBe(false)
     expect(isWorldUnlocked('clouds', ['meadow'])).toBe(true)
     expect(isWorldUnlocked('candy', ['meadow'])).toBe(false)
     expect(isWorldUnlocked('candy', ['meadow', 'clouds'])).toBe(true)
+    expect(isWorldUnlocked('starlight', ['meadow', 'clouds'])).toBe(false)
     expect(getNextWorld('meadow')).toBe('clouds')
-    expect(getNextWorld('candy')).toBeNull()
+    expect(getNextWorld('candy')).toBe('starlight')
+    expect(getNextWorld('starlight')).toBeNull()
   })
 })

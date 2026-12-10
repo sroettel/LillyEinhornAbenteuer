@@ -29,6 +29,7 @@ export function loadState(): GameState {
         pinSalt: typeof parent.pinSalt === 'string' ? parent.pinSalt : '',
         pinHash: typeof parent.pinHash === 'string' ? parent.pinHash : '',
         timerMinutes: isTimerMinutes(parent.timerMinutes) ? parent.timerMinutes : 10,
+        increasingSpeed: parent.increasingSpeed === true,
       },
     }
   } catch {

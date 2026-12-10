@@ -83,7 +83,7 @@ export class AppUI {
       const pin = String(data.get('pin') ?? '')
       if (!isValidPin(pin)) return
       const credentials = await createPinCredentials(pin)
-      this.state.parent = { ...credentials, timerMinutes: Number(data.get('timer')) }
+      this.state.parent = { ...this.state.parent, ...credentials, timerMinutes: Number(data.get('timer')) }
       saveState(this.state)
       this.showMenu()
     })
@@ -92,11 +92,10 @@ export class AppUI {
   private showMenu(): void {
     this.stopTimerCheck()
     this.sound.stopMelody()
-    const worldButtons = WORLDS.map((world, index) => {
+    const worldButtons = WORLDS.map((world) => {
       const unlocked = isWorldUnlocked(world.id, this.state.completedWorlds)
       const complete = this.state.completedWorlds.includes(world.id)
-      const symbol = ['🌼', '☁', '🍭'][index]
-      return `<button class="world-button world-${world.id}" type="button" data-world="${world.id}" ${unlocked ? '' : 'disabled'} aria-label="${world.name}${complete ? ', geschafft' : unlocked ? '' : ', gesperrt'}"><span class="world-symbol">${unlocked ? symbol : '<i data-lucide="lock-keyhole"></i>'}</span><strong>${world.name}</strong><span class="world-status">${complete ? '★' : unlocked ? '●' : '○'}</span></button>`
+      return `<button class="world-button world-${world.id}" type="button" data-world="${world.id}" ${unlocked ? '' : 'disabled'} aria-label="${world.name}${complete ? ', geschafft' : unlocked ? '' : ', gesperrt'}"><span class="world-symbol">${unlocked ? world.symbol : '<i data-lucide="lock-keyhole"></i>'}</span><strong>${world.name}</strong><span class="world-status">${complete ? '★' : unlocked ? '●' : '○'}</span></button>`
     }).join('')
     this.render(`<section class="menu-screen"><header class="title-block"><span class="eyebrow">Ein kleines Abenteuer für</span><h1>Lilly</h1><p>Das Regenbogeneinhorn</p></header><div class="world-grid">${worldButtons}</div><footer class="menu-tools"><button class="icon-button" type="button" data-action="cosmetics" aria-label="Einhorn schmücken" title="Einhorn schmücken"><i data-lucide="sparkles"></i></button><button class="icon-button" type="button" data-action="mute" aria-label="Ton umschalten" title="Ton umschalten"><i data-lucide="${this.state.audio.muted ? 'volume-x' : 'volume-2'}"></i></button><button class="icon-button" type="button" data-action="credits" aria-label="Credits und Lizenzen" title="Credits und Lizenzen"><i data-lucide="info"></i></button><button class="icon-button" type="button" data-action="settings" aria-label="Eltern-Einstellungen" title="Eltern-Einstellungen"><i data-lucide="settings"></i></button></footer></section>`)
     this.root.querySelectorAll<HTMLButtonElement>('[data-world]').forEach((button) => button.addEventListener('click', () => this.startWorld(button.dataset.world as WorldId)))
@@ -120,7 +119,7 @@ export class AppUI {
     this.root.querySelector<HTMLButtonElement>('[data-action="mute"]')?.addEventListener('click', () => this.toggleMute())
     this.sound.startMelody()
     this.startTimerCheck()
-    const request: StartWorldRequest = { worldId, wings: this.state.equipped.wings, crown: this.state.equipped.crown }
+    const request: StartWorldRequest = { worldId, ...this.state.equipped, increasingSpeed: this.state.parent.increasingSpeed }
     this.game.events.emit(GAME_EVENTS.startWorld, request)
   }
 
@@ -233,11 +232,20 @@ export class AppUI {
   }
 
   private showParentPanel(): void {
-    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel"><h1>Eltern-Einstellungen</h1><label>Spielzeit<select name="timer">${[0, 5, 10, 15, 20].map((value) => `<option value="${value}" ${this.state.parent.timerMinutes === value ? 'selected' : ''}>${value === 0 ? 'Ohne Limit' : `${value} Minuten`}</option>`).join('')}</select></label><button class="text-button danger" type="button" data-action="reset"><i data-lucide="rotate-ccw"></i> Fortschritt löschen</button><div class="form-actions"><button class="text-button" type="button" data-action="cancel">Zurück</button><button class="text-button primary" type="submit">Speichern</button></div></form></section>`)
+    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel parent-settings">
+      <h1>Eltern-Einstellungen</h1>
+      <label>Spielzeit<select name="timer">${[0, 5, 10, 15, 20].map((value) => `<option value="${value}" ${this.state.parent.timerMinutes === value ? 'selected' : ''}>${value === 0 ? 'Ohne Limit' : `${value} Minuten`}</option>`).join('')}</select></label>
+      <label class="tempo-option"><input type="checkbox" name="increasingSpeed" aria-describedby="tempo-hint" ${this.state.parent.increasingSpeed ? 'checked' : ''}> Steigendes Tempo</label>
+      <small id="tempo-hint">Das Einhorn wird von Welt zu Welt schneller.</small>
+      <button class="text-button danger" type="button" data-action="reset"><i data-lucide="rotate-ccw"></i> Fortschritt löschen</button>
+      <div class="form-actions"><button class="text-button" type="button" data-action="cancel">Zurück</button><button class="text-button primary" type="submit">Speichern</button></div>
+    </form></section>`)
     const form = this.root.querySelector<HTMLFormElement>('form')!
     form.addEventListener('submit', (event) => {
       event.preventDefault()
-      this.state.parent.timerMinutes = Number(new FormData(form).get('timer'))
+      const data = new FormData(form)
+      this.state.parent.timerMinutes = Number(data.get('timer'))
+      this.state.parent.increasingSpeed = data.has('increasingSpeed')
       clearSessionTimer()
       saveState(this.state)
       this.showMenu()

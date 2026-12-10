@@ -1,9 +1,10 @@
-export type WorldId = 'meadow' | 'clouds' | 'candy'
+export type WorldId = 'meadow' | 'clouds' | 'candy' | 'starlight'
 export type CollectibleKind = 'star' | 'heart' | 'orb'
 
 export interface WorldDefinition {
   id: WorldId
   name: string
+  symbol: string
   sky: number
   ground: number
   accent: number
@@ -11,9 +12,10 @@ export interface WorldDefinition {
 }
 
 export const WORLDS: readonly WorldDefinition[] = [
-  { id: 'meadow', name: 'Wiese', sky: 0xaeeaf1, ground: 0x74cf8a, accent: 0xffd45c, collectible: 'star' },
-  { id: 'clouds', name: 'Wolken', sky: 0x7ed7e5, ground: 0xeefbff, accent: 0xf48aae, collectible: 'heart' },
-  { id: 'candy', name: 'Zuckerland', sky: 0xffd8e6, ground: 0xa9e2cb, accent: 0xf3b43d, collectible: 'orb' },
+  { id: 'meadow', name: 'Wiese', symbol: '🌼', sky: 0xaeeaf1, ground: 0x74cf8a, accent: 0xffd45c, collectible: 'star' },
+  { id: 'clouds', name: 'Wolken', symbol: '☁', sky: 0x7ed7e5, ground: 0xeefbff, accent: 0xf48aae, collectible: 'heart' },
+  { id: 'candy', name: 'Zuckerland', symbol: '🍭', sky: 0xffd8e6, ground: 0xa9e2cb, accent: 0xf3b43d, collectible: 'orb' },
+  { id: 'starlight', name: 'Sternenland', symbol: '🌙', sky: 0x34275f, ground: 0x59488a, accent: 0xffde92, collectible: 'star' },
 ] as const
 
 export const COLLECTIBLES_PER_LEVEL = 10
