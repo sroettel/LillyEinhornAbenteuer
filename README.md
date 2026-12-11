@@ -34,7 +34,7 @@ Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnun
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 
-Auf kleinen Smartphone-Bildschirmen sind Einhorn, Zubehör und Regenbogenspur im Hoch- und Querformat auf 75 % skaliert. Das Einhorn bewegt sich dort entsprechend langsamer; die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Auf Tablets und PCs ändert sich die Skalierung nicht.
+Auf kleinen Smartphone-Bildschirmen sind Einhorn, Zubehör und Regenbogenspur im Hoch- und Querformat auf 75 % skaliert. Das Einhorn bewegt sich dort entsprechend langsamer; die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Falls das Einhorn sonst außerhalb der neuen Spielfläche läge, wird es zusammen mit seiner Spur in den sichtbaren Bereich verschoben. Auf Tablets und PCs ändert sich die Skalierung nicht.
 
 ## Als App auf dem Tablet ablegen
 
@@ -53,7 +53,7 @@ Beim ersten Start wird eine vierstellige PIN eingerichtet. Darüber kann eine Sp
 
 Mit **Steigendes Tempo** wird das Einhorn ab der zweiten Welt mit jeder Welt etwas schneller. Die Option ist standardmäßig aus und wird lokal gespeichert. Ohne sie bleibt das Tempo in allen Welten gleich.
 
-Die PIN wird nicht im Klartext gespeichert. Der Browser speichert ausschließlich einen lokal erzeugten Salt und einen SHA-256-Hash. Es werden keine Spiel- oder PIN-Daten an einen Server übertragen.
+Die PIN-Eingabe ist standardmäßig verdeckt. Mit dem Auge neben dem Eingabefeld lässt sie sich zur Kontrolle ein- und wieder ausblenden. Die PIN wird nicht im Klartext gespeichert. Der Browser speichert ausschließlich einen lokal erzeugten Salt und einen SHA-256-Hash. Es werden keine Spiel- oder PIN-Daten an einen Server übertragen.
 
 ## Lokale Entwicklung
 

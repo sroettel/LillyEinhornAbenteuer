@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Home, LockKeyhole,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Eye, EyeOff, Home, LockKeyhole,
   Feather, Info, Pause, Play, RotateCcw, Settings, Sparkles, Star, Volume2, VolumeX,
   createIcons,
 } from 'lucide'
@@ -13,7 +13,7 @@ import { createPinCredentials, isValidPin, verifyPin } from '../state/ParentPin.
 import { loadState, saveState } from '../state/SaveStore.ts'
 import { clearSessionTimer, getSessionDeadline, isSessionExpired } from '../state/SessionTimer.ts'
 
-const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Feather, Home, Info, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Star, Volume2, VolumeX }
+const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Eye, EyeOff, Feather, Home, Info, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Star, Volume2, VolumeX }
 const ASSET_BASE = import.meta.env.BASE_URL
 const WORLD_REWARDS = {
   meadow: { id: 'wings', label: 'Flügel', icon: 'feather' },
@@ -82,9 +82,26 @@ export class AppUI {
     })
   }
 
+  private pinField(autocomplete: 'new-password' | 'current-password'): string {
+    return `<label for="parent-pin">PIN</label><div class="pin-entry"><input id="parent-pin" name="pin" type="password" inputmode="numeric" autocomplete="${autocomplete}" maxlength="4" pattern="[0-9]{4}" required${autocomplete === 'current-password' ? ' autofocus' : ''}><button class="pin-toggle" type="button" aria-label="PIN anzeigen" aria-controls="parent-pin"><i data-lucide="eye" aria-hidden="true"></i></button></div>`
+  }
+
+  private bindPinVisibility(form: HTMLFormElement): void {
+    const input = form.querySelector<HTMLInputElement>('#parent-pin')!
+    const toggle = form.querySelector<HTMLButtonElement>('.pin-toggle')!
+    toggle.addEventListener('click', () => {
+      const showPin = input.type === 'password'
+      input.type = showPin ? 'text' : 'password'
+      toggle.setAttribute('aria-label', showPin ? 'PIN verbergen' : 'PIN anzeigen')
+      toggle.innerHTML = `<i data-lucide="${showPin ? 'eye-off' : 'eye'}" aria-hidden="true"></i>`
+      createIcons({ icons: ICONS, root: toggle })
+    })
+  }
+
   private showParentSetup(): void {
-    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel"><div class="panel-icon"><i data-lucide="lock-keyhole"></i></div><h1>Für Erwachsene</h1><p>Lege eine vierstellige PIN und die Spielzeit fest.</p><label>PIN<input name="pin" inputmode="numeric" autocomplete="new-password" maxlength="4" pattern="[0-9]{4}" required></label><label>Spielzeit<select name="timer"><option value="5">5 Minuten</option><option value="10" selected>10 Minuten</option><option value="15">15 Minuten</option><option value="20">20 Minuten</option><option value="0">Ohne Limit</option></select></label><p class="form-error" aria-live="polite"></p><button class="text-button primary" type="submit">Speichern</button></form></section>`)
+    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel"><div class="panel-icon"><i data-lucide="lock-keyhole"></i></div><h1>Für Erwachsene</h1><p>Lege eine vierstellige PIN und die Spielzeit fest.</p>${this.pinField('new-password')}<label>Spielzeit<select name="timer"><option value="5">5 Minuten</option><option value="10" selected>10 Minuten</option><option value="15">15 Minuten</option><option value="20">20 Minuten</option><option value="0">Ohne Limit</option></select></label><p class="form-error" aria-live="polite"></p><button class="text-button primary" type="submit">Speichern</button></form></section>`)
     const form = this.root.querySelector<HTMLFormElement>('form')!
+    this.bindPinVisibility(form)
     form.addEventListener('submit', async (event) => {
       event.preventDefault()
       const data = new FormData(form)
@@ -142,11 +159,17 @@ export class AppUI {
         button.classList.toggle('is-pressed', pressed)
         this.game.events.emit(GAME_EVENTS.touchDirection, { direction, pressed } satisfies TouchDirectionEvent)
       }
-      button.addEventListener('pointerdown', () => emit(true))
-      button.addEventListener('pointerup', () => emit(false))
-      button.addEventListener('pointerleave', () => emit(false))
-      button.addEventListener('pointercancel', () => emit(false))
-      button.addEventListener('lostpointercapture', () => emit(false))
+      button.addEventListener('touchstart', () => emit(true), { passive: true })
+      button.addEventListener('touchend', () => emit(false), { passive: true })
+      button.addEventListener('touchcancel', () => emit(false), { passive: true })
+      button.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch' && event.button === 0) emit(true)
+      })
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'] as const) {
+        button.addEventListener(type, (event) => {
+          if (event.pointerType !== 'touch') emit(false)
+        })
+      }
     })
   }
 
@@ -293,8 +316,9 @@ export class AppUI {
   }
 
   private showPinPrompt(onSuccess: () => void): void {
-    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel"><div class="panel-icon"><i data-lucide="lock-keyhole"></i></div><h1>Elternbereich</h1><label>PIN<input name="pin" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" required autofocus></label><p class="form-error" aria-live="polite"></p><div class="form-actions"><button class="text-button" type="button" data-action="cancel">Zurück</button><button class="text-button primary" type="submit">Öffnen</button></div></form></section>`)
+    this.render(`<section class="screen-overlay adult-screen"><form class="adult-panel"><div class="panel-icon"><i data-lucide="lock-keyhole"></i></div><h1>Elternbereich</h1>${this.pinField('current-password')}<p class="form-error" aria-live="polite"></p><div class="form-actions"><button class="text-button" type="button" data-action="cancel">Zurück</button><button class="text-button primary" type="submit">Öffnen</button></div></form></section>`)
     const form = this.root.querySelector<HTMLFormElement>('form')!
+    this.bindPinVisibility(form)
     form.addEventListener('submit', async (event) => {
       event.preventDefault()
       const pin = String(new FormData(form).get('pin') ?? '')

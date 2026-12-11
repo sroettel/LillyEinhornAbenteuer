@@ -7,7 +7,7 @@ async function configureFirstRun(page: Page): Promise<void> {
   await expect(page.getByRole('img', { name: /Lilly freut sich/ })).toBeVisible()
   await page.getByRole('button', { name: 'Abenteuer starten' }).click()
   await expect(page.getByRole('heading', { name: 'Für Erwachsene' })).toBeVisible()
-  await page.getByLabel('PIN').fill('4826')
+  await page.getByLabel('PIN', { exact: true }).fill('4826')
   await page.getByLabel('Spielzeit').selectOption('0')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
@@ -272,23 +272,60 @@ for (const { name, screen, viewport, touch, scale } of [
     })
 
     if (name === 'iPhone 14 portrait') {
-      test('touch arrows keep steering after rotating in both directions', async ({ page }) => {
+      test('touch arrows keep steering after repeated rotation', async ({ page }) => {
         await startMeadow(page)
 
         for (const turn of [
           { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
           { viewport: { width: 750, height: 340 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
-          { viewport: { width: 390, height: 664 }, arrow: 'Nach unten', axis: 'y', direction: 1 },
+          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
+          { viewport: { width: 750, height: 340 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
+          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
         ] as const) {
           await page.setViewportSize(turn.viewport)
+          await expect(page.locator('canvas')).toHaveJSProperty('width', turn.viewport.width)
+          await expect(page.locator('canvas')).toHaveJSProperty('height', turn.viewport.height)
           const before = await playerPosition(page)
           await page.getByRole('button', { name: turn.arrow }).tap()
           await expect.poll(async () => turn.direction * ((await playerPosition(page))[turn.axis] - before[turn.axis]),
             { timeout: 1_000 },
           ).toBeGreaterThan(6)
-          await expect(page.locator('canvas')).toHaveJSProperty('width', turn.viewport.width)
-          await expect(page.locator('canvas')).toHaveJSProperty('height', turn.viewport.height)
         }
+      })
+
+      test('a touch arrow still turns the unicorn when touch pointerdown is not delivered', async ({ page }) => {
+        await startMeadow(page)
+        await page.setViewportSize({ width: 750, height: 340 })
+        await expect(page.locator('canvas')).toHaveJSProperty('width', 750)
+        await page.setViewportSize({ width: 390, height: 664 })
+        await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
+        await page.evaluate(() => {
+          document.addEventListener('pointerdown', (event) => {
+            if (event.pointerType === 'touch' && event.target instanceof Element && event.target.closest('.control-button')) {
+              event.stopImmediatePropagation()
+            }
+          }, { capture: true })
+        })
+
+        const before = await playerPosition(page)
+        await page.getByRole('button', { name: 'Nach oben' }).tap()
+        await expect.poll(async () => (await playerPosition(page)).y, { timeout: 1_000 }).toBeLessThan(before.y - 6)
+      })
+
+      test('the unicorn stays visible while steering after a narrower rotation', async ({ page }) => {
+        await page.addInitScript(() => { Math.random = () => 0.99 })
+        await startMeadow(page)
+        await page.setViewportSize({ width: 750, height: 340 })
+        await expect.poll(async () => (await playerPosition(page)).x).toBeGreaterThan(410)
+        await page.setViewportSize({ width: 390, height: 664 })
+        await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
+        const before = await playerPosition(page)
+        await page.getByRole('button', { name: 'Nach unten' }).tap()
+        await expect.poll(async () => (await playerPosition(page)).y, { timeout: 1_000 }).toBeGreaterThan(before.y + 6)
+        const position = await playerPosition(page)
+        expect(position.x).toBeGreaterThan(250)
+        expect(position.x).toBeLessThan(390)
+        await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
       })
 
       test('the game canvas follows its container on the first resized frame', async ({ page }) => {
@@ -519,13 +556,42 @@ test('four worlds unlock in order and cosmetics persist', async ({ page }) => {
   await expect(tryReward).toBeFocused()
 })
 
+test('parent PIN is masked by default and can be revealed without submitting', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+
+  const pin = page.getByLabel('PIN', { exact: true })
+  const showPin = page.getByRole('button', { name: 'PIN anzeigen' })
+  const hidePin = page.getByRole('button', { name: 'PIN verbergen' })
+  await expect(pin).toHaveAttribute('type', 'password')
+  await pin.fill('0482')
+  await showPin.press('Space')
+  await expect(pin).toHaveAttribute('type', 'text')
+  await expect(pin).toHaveValue('0482')
+  await hidePin.click()
+  await expect(pin).toHaveAttribute('type', 'password')
+  await expect(pin).toHaveValue('0482')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+
+  await page.getByRole('button', { name: 'Eltern-Einstellungen' }).click()
+  await expect(pin).toHaveAttribute('type', 'password')
+  await expect(pin).toBeEmpty()
+  await pin.fill('0482')
+  await showPin.click()
+  await expect(pin).toHaveAttribute('type', 'text')
+  await expect(pin).toHaveValue('0482')
+  await page.getByRole('button', { name: 'Öffnen' }).click()
+  await expect(page.getByRole('heading', { name: 'Eltern-Einstellungen' })).toBeVisible()
+})
+
 test('increasing speed persists and can be turned off in parent settings', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await configureFirstRun(page)
 
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Eltern-Einstellungen' }).click()
-    await page.getByLabel('PIN').fill('4826')
+    await page.getByLabel('PIN', { exact: true }).fill('4826')
     await page.getByRole('button', { name: 'Öffnen' }).click()
   }
   const speedOption = page.getByRole('checkbox', { name: 'Steigendes Tempo' })
@@ -563,7 +629,7 @@ test('increasing speed persists and can be turned off in parent settings', async
 test('expired timer waits for the next pickup and requires the parent PIN', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Abenteuer starten' }).click()
-  await page.getByLabel('PIN').fill('4826')
+  await page.getByLabel('PIN', { exact: true }).fill('4826')
   await page.getByLabel('Spielzeit').selectOption('10')
   await page.getByRole('button', { name: 'Speichern' }).click()
   await page.getByRole('button', { name: /^Wiese/ }).click()
@@ -572,7 +638,7 @@ test('expired timer waits for the next pickup and requires the parent PIN', asyn
   await page.evaluate(() => window.__LILLIS_TEST__?.collect())
   await expect(page.getByRole('heading', { name: 'Zeit für eine Pause' })).toBeVisible()
   await page.getByRole('button', { name: 'Elternbereich' }).click()
-  await page.getByLabel('PIN').fill('4826')
+  await page.getByLabel('PIN', { exact: true }).fill('4826')
   await page.getByRole('button', { name: 'Öffnen' }).click()
   await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
 })

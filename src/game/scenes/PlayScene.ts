@@ -71,8 +71,24 @@ export class PlayScene extends Phaser.Scene {
     const onTouch = (event: TouchDirectionEvent) => {
       if (event.pressed) this.steer(event.direction)
     }
-    const onResize = () => {
-      this.physics.world.setBounds(0, 0, this.scale.width, this.scale.height)
+    const onResize = (_gameSize: Phaser.Structs.Size, _baseSize: Phaser.Structs.Size, _displaySize: Phaser.Structs.Size, previousWidth: number, previousHeight: number) => {
+      const { width, height } = this.scale
+      this.physics.world.setBounds(0, 0, width, height)
+      if ((width < previousWidth || height < previousHeight) && (this.player.x >= width || this.player.y >= height)) {
+        const marginX = Math.min(this.player.displayWidth, width) / 2
+        const marginY = Math.min(this.player.displayHeight, height) / 2
+        const x = Phaser.Math.Clamp(this.player.x, marginX, width - marginX)
+        const y = Phaser.Math.Clamp(this.player.y, marginY, height - marginY)
+        const deltaX = x - this.player.x
+        const deltaY = y - this.player.y
+        // Move the existing trail with the player so resizing cannot cause a collision.
+        for (const point of this.trailPoints) {
+          point.x += deltaX
+          point.y += deltaY
+        }
+        this.player.setPosition(x, y)
+        this.updateCosmetics(this.time.now)
+      }
       this.drawWorld()
     }
     this.game.events.on(GAME_EVENTS.touchDirection, onTouch)
