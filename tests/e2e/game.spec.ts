@@ -259,6 +259,7 @@ for (const { name, screen, viewport, touch, scale } of [
       await page.goto('/')
       await page.getByRole('button', { name: 'Abenteuer starten' }).click()
       await page.getByRole('button', { name: /^Wiese/ }).click()
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeGreaterThan(0)
     }
 
     test('scales the player and pace only on a small touch screen', async ({ page }) => {
@@ -271,6 +272,43 @@ for (const { name, screen, viewport, touch, scale } of [
     })
 
     if (name === 'iPhone 14 portrait') {
+      test('touch arrows keep steering after rotating in both directions', async ({ page }) => {
+        await startMeadow(page)
+
+        for (const turn of [
+          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
+          { viewport: { width: 750, height: 340 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
+          { viewport: { width: 390, height: 664 }, arrow: 'Nach unten', axis: 'y', direction: 1 },
+        ] as const) {
+          await page.setViewportSize(turn.viewport)
+          const before = await playerPosition(page)
+          await page.getByRole('button', { name: turn.arrow }).tap()
+          await expect.poll(async () => turn.direction * ((await playerPosition(page))[turn.axis] - before[turn.axis]),
+            { timeout: 1_000 },
+          ).toBeGreaterThan(6)
+          await expect(page.locator('canvas')).toHaveJSProperty('width', turn.viewport.width)
+          await expect(page.locator('canvas')).toHaveJSProperty('height', turn.viewport.height)
+        }
+      })
+
+      test('the game canvas follows its container on the first resized frame', async ({ page }) => {
+        await startMeadow(page)
+        const sizes = await page.locator('#game').evaluate((game) =>
+          new Promise<number[]>((resolve) => {
+            const canvas = game.querySelector('canvas')!
+            const observer = new ResizeObserver(() => {
+              const { width } = game.getBoundingClientRect()
+              if (width !== 360) return
+              observer.disconnect()
+              resolve([canvas.width, width])
+            })
+            observer.observe(game)
+            game.style.width = '360px'
+          }),
+        )
+        expect(sizes).toEqual([360, 360])
+      })
+
       test('renders a narrower rainbow without reducing touch targets', async ({ page }) => {
         // Keep the first collectible away from the horizontal section of trail being measured.
         await page.addInitScript(() => { Math.random = () => 0.99 })

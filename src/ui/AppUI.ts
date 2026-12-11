@@ -142,8 +142,9 @@ export class AppUI {
         button.classList.toggle('is-pressed', pressed)
         this.game.events.emit(GAME_EVENTS.touchDirection, { direction, pressed } satisfies TouchDirectionEvent)
       }
-      button.addEventListener('pointerdown', (event) => { button.setPointerCapture(event.pointerId); emit(true) })
+      button.addEventListener('pointerdown', () => emit(true))
       button.addEventListener('pointerup', () => emit(false))
+      button.addEventListener('pointerleave', () => emit(false))
       button.addEventListener('pointercancel', () => emit(false))
       button.addEventListener('lostpointercapture', () => emit(false))
     })

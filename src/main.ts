@@ -15,6 +15,15 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 
 const game = new Phaser.Game(createGameConfig('game'))
 const ui = new AppUI(game, document.querySelector<HTMLDivElement>('#game-ui')!)
+const resizeObserver = new ResizeObserver(([entry]) => {
+  const width = Math.floor(entry.contentRect.width)
+  const height = Math.floor(entry.contentRect.height)
+  if (game.canvas && width > 0 && height > 0 && (width !== game.scale.width || height !== game.scale.height)) {
+    game.scale.resize(width, height)
+  }
+})
+resizeObserver.observe(document.querySelector<HTMLDivElement>('#game')!)
+game.events.once(Phaser.Core.Events.DESTROY, () => resizeObserver.disconnect())
 
 if (import.meta.env.MODE === 'test') {
   window.__LILLIS_TEST__ = {
