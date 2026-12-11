@@ -10,6 +10,8 @@ const MOVE_SPEED_PER_WORLD = 15
 const TRAIL_COLLISION_DISTANCE = 30
 const SAFE_TRAIL_POINTS = 12
 const COMPANION_SCALE = 0.72
+const PHONE_SCALE = 0.75
+const PHONE_SCREEN_SHORT_SIDE = 520
 
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Image
@@ -21,6 +23,7 @@ export class PlayScene extends Phaser.Scene {
   private background!: Phaser.GameObjects.Graphics
   private trail!: Phaser.GameObjects.Graphics
   private worldId: WorldId = 'meadow'
+  private gameplayScale = 1
   private moveSpeed = BASE_MOVE_SPEED
   private collected = 0
   private trailPoints: TrailPoint[] = []
@@ -35,7 +38,12 @@ export class PlayScene extends Phaser.Scene {
   init(data: Partial<StartWorldRequest>): void {
     this.worldId = data.worldId ?? 'meadow'
     const worldIndex = WORLDS.findIndex((world) => world.id === this.worldId)
-    this.moveSpeed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
+    // Use the screen rather than the viewport so rotation and tablet split view do not change the scale.
+    const shortSide = Math.min(window.screen.width, window.screen.height)
+    const isPhone = shortSide <= PHONE_SCREEN_SHORT_SIDE && window.matchMedia('(pointer: coarse)').matches
+    this.gameplayScale = isPhone ? PHONE_SCALE : 1
+    const speed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
+    this.moveSpeed = speed * this.gameplayScale
     this.collected = 0
     this.trailPoints = []
     this.trailStyle = TRAIL_STYLES.find((style) => style.id === data.trail) ?? TRAIL_STYLES[0]
@@ -43,9 +51,9 @@ export class PlayScene extends Phaser.Scene {
     this.heading.set(1, 0)
     this.roundEnded = false
     this.startsNewTrailSegment = false
-    this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(1).setScale(0.92) : undefined
-    this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(3).setScale(0.95) : undefined
-    this.companion = data.companion ? this.add.image(0, 0, 'star-companion').setDepth(3).setScale(COMPANION_SCALE) : undefined
+    this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(1).setScale(0.92 * this.gameplayScale) : undefined
+    this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(3).setScale(0.95 * this.gameplayScale) : undefined
+    this.companion = data.companion ? this.add.image(0, 0, 'star-companion').setDepth(3).setScale(COMPANION_SCALE * this.gameplayScale) : undefined
   }
 
   create(): void {
@@ -53,7 +61,7 @@ export class PlayScene extends Phaser.Scene {
     this.trail = this.add.graphics().setDepth(-1)
     this.drawWorld()
     this.player = this.physics.add.image(this.scale.width * 0.32, this.scale.height * 0.55, 'unicorn')
-    this.player.setDisplaySize(142, 141).setDepth(2)
+    this.player.setDisplaySize(142 * this.gameplayScale, 141 * this.gameplayScale).setDepth(2)
     this.player.body?.setSize(800, 790).setOffset(22, 25)
     this.updateCosmetics(0)
     this.cursors = this.input.keyboard?.createCursorKeys() ?? ({} as Phaser.Types.Input.Keyboard.CursorKeys)
@@ -108,6 +116,10 @@ export class PlayScene extends Phaser.Scene {
 
   getPlayerSpeedForTest(): number {
     return this.sys.isActive() ? this.player.body?.velocity.length() ?? 0 : 0
+  }
+
+  getPlayerSizeForTest(): { width: number; height: number; hitboxWidth: number | undefined } {
+    return { width: this.player.displayWidth, height: this.player.displayHeight, hitboxWidth: this.player.body?.width }
   }
 
   private drawWorld(): void {
@@ -197,8 +209,8 @@ export class PlayScene extends Phaser.Scene {
     this.sparkle(x, y)
     if (this.companion) {
       this.tweens.killTweensOf(this.companion)
-      this.companion.setScale(COMPANION_SCALE).setAngle(0)
-      this.tweens.add({ targets: this.companion, scale: 1, angle: -16, duration: 180, yoyo: true, ease: 'Sine.inOut' })
+      this.companion.setScale(COMPANION_SCALE * this.gameplayScale).setAngle(0)
+      this.tweens.add({ targets: this.companion, scale: this.gameplayScale, angle: -16, duration: 180, yoyo: true, ease: 'Sine.inOut' })
     }
     this.cameras.main.flash(120, 255, 244, 180, false)
     this.game.events.emit(GAME_EVENTS.progress, this.collected)
@@ -215,20 +227,21 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateCosmetics(time: number): void {
+    const scale = this.gameplayScale
     if (this.wings) {
       const wingOffsetX = this.player.flipX ? 44 : -44
-      this.wings.setPosition(this.player.x + wingOffsetX, this.player.y - 32)
+      this.wings.setPosition(this.player.x + wingOffsetX * scale, this.player.y - 32 * scale)
       this.wings.setFlipX(this.player.flipX)
     }
     if (this.crown) {
       const crownOffsetX = this.player.flipX ? -38 : 38
-      this.crown.setPosition(this.player.x + crownOffsetX, this.player.y - 69)
+      this.crown.setPosition(this.player.x + crownOffsetX * scale, this.player.y - 69 * scale)
       this.crown.setFlipX(this.player.flipX)
       this.crown.setAngle(this.player.flipX ? -6 : 6)
     }
     if (this.companion) {
       const offsetX = this.player.flipX ? 66 : -66
-      this.companion.setPosition(this.player.x + offsetX, this.player.y - 62 + Math.sin(time / 300) * 6)
+      this.companion.setPosition(this.player.x + offsetX * scale, this.player.y + (-62 + Math.sin(time / 300) * 6) * scale)
     }
   }
 
@@ -272,14 +285,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateTrail(): void {
+    const scale = this.gameplayScale
     if (this.game.loop.frame % 3 === 0) {
       const nextPoint = {
-        x: this.player.x - this.heading.x * 50,
-        y: this.player.y - this.heading.y * 50 + 8,
+        x: this.player.x - this.heading.x * 50 * scale,
+        y: this.player.y + (8 - this.heading.y * 50) * scale,
         startsSegment: this.startsNewTrailSegment,
       }
       const previousPoint = this.trailPoints.at(-1)
-      if (!previousPoint || Phaser.Math.Distance.BetweenPoints(previousPoint, nextPoint) > 3) {
+      if (!previousPoint || Phaser.Math.Distance.BetweenPoints(previousPoint, nextPoint) > 3 * scale) {
         this.trailPoints.push({
           ...nextPoint,
           sparkles: this.trailStyle.id === 'starlight' && this.trailPointCount % 5 === 0,
@@ -291,16 +305,16 @@ export class PlayScene extends Phaser.Scene {
     const maxPoints = 18 + this.collected * 8
     if (this.trailPoints.length > maxPoints) this.trailPoints.splice(0, this.trailPoints.length - maxPoints)
     this.trail.clear()
-    this.drawTrailStripe(0xffffff, 46, 0, 0.24)
+    this.drawTrailStripe(0xffffff, 46 * scale, 0, 0.24)
     this.trailStyle.colors.forEach((color, colorIndex) => {
-      this.drawTrailStripe(color, 7, colorIndex * 6 - 15, 0.96)
+      this.drawTrailStripe(color, 7 * scale, (colorIndex * 6 - 15) * scale, 0.96)
     })
     if (this.trailStyle.id === 'starlight') {
       this.trail.fillStyle(0xffffff)
       for (const { x, y, sparkles } of this.trailPoints) {
         if (!sparkles) continue
-        this.trail.fillTriangle(x - 5, y, x + 5, y, x, y - 8)
-        this.trail.fillTriangle(x - 5, y, x + 5, y, x, y + 8)
+        this.trail.fillTriangle(x - 5 * scale, y, x + 5 * scale, y, x, y - 8 * scale)
+        this.trail.fillTriangle(x - 5 * scale, y, x + 5 * scale, y, x, y + 8 * scale)
       }
     }
   }
@@ -308,8 +322,9 @@ export class PlayScene extends Phaser.Scene {
   private hasCrossedTrail(): boolean {
     const collisionPointCount = this.trailPoints.length - SAFE_TRAIL_POINTS
     if (collisionPointCount < 2) return false
+    const collisionDistance = TRAIL_COLLISION_DISTANCE * this.gameplayScale
     for (let index = 0; index < collisionPointCount; index += 1) {
-      if (Phaser.Math.Distance.BetweenPoints(this.player, this.trailPoints[index]) <= TRAIL_COLLISION_DISTANCE) return true
+      if (Phaser.Math.Distance.BetweenPoints(this.player, this.trailPoints[index]) <= collisionDistance) return true
     }
     return false
   }

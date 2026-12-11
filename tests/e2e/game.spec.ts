@@ -100,13 +100,18 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
 async function expectRainbowInRegion(
   page: Page,
   region: { left: number; right: number; top: number; bottom: number },
-): Promise<void> {
-  const screenshot = PNG.sync.read(await page.locator('canvas').screenshot())
+): Promise<number> {
+  const screenshot = PNG.sync.read(await page.locator('canvas').screenshot({
+    scale: 'css',
+    style: '.pause-screen { visibility: hidden }',
+  }))
   const targets = [
     [240, 93, 146], [242, 139, 54], [255, 212, 92],
     [78, 201, 120], [69, 191, 208], [140, 99, 189],
   ]
   const matches = targets.map(() => 0)
+  let firstRow = Infinity
+  let lastRow = -Infinity
   const left = Math.max(0, Math.floor(region.left))
   const right = Math.min(screenshot.width - 1, Math.floor(region.right))
   const top = Math.max(0, Math.floor(region.top))
@@ -119,11 +124,16 @@ async function expectRainbowInRegion(
           Math.abs(screenshot.data[offset] - target[0]) < 18 &&
           Math.abs(screenshot.data[offset + 1] - target[1]) < 18 &&
           Math.abs(screenshot.data[offset + 2] - target[2]) < 18
-        ) matches[index] += 1
+        ) {
+          matches[index] += 1
+          firstRow = Math.min(firstRow, y)
+          lastRow = Math.max(lastRow, y)
+        }
       })
     }
   }
-  expect(matches.every((count) => count > 10)).toBe(true)
+  expect(Math.min(...matches), `Rainbow pixel counts: ${matches.join(', ')}`).toBeGreaterThan(10)
+  return lastRow - firstRow + 1
 }
 
 test('menu title uses a bundled font with clear spacing across screen sizes', async ({ page }) => {
@@ -227,6 +237,70 @@ test('mobile portrait keeps controls and canvas in view', async ({ page }, testI
   expect(viewportFit).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('mobile-game.png'), fullPage: true })
 })
+
+for (const { name, screen, viewport, touch, scale } of [
+  { name: 'iPhone 14 portrait', screen: { width: 390, height: 844 }, viewport: { width: 390, height: 664 }, touch: true, scale: 0.75 },
+  { name: 'iPhone 14 landscape', screen: { width: 844, height: 390 }, viewport: { width: 750, height: 340 }, touch: true, scale: 0.75 },
+  { name: 'iPad split view', screen: { width: 768, height: 1024 }, viewport: { width: 390, height: 844 }, touch: true, scale: 1 },
+  { name: 'narrow desktop window', screen: { width: 1440, height: 900 }, viewport: { width: 390, height: 844 }, touch: false, scale: 1 },
+]) {
+  test.describe(name, () => {
+    test.use({ contextOptions: { screen }, viewport, hasTouch: touch, isMobile: touch })
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('lillis-einhorn-state', JSON.stringify({
+          parent: { pinSalt: '00', pinHash: '00', timerMinutes: 0 },
+        }))
+      })
+    })
+
+    async function startMeadow(page: Page): Promise<void> {
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+      await page.getByRole('button', { name: /^Wiese/ }).click()
+    }
+
+    test('scales the player and pace only on a small touch screen', async ({ page }) => {
+      await startMeadow(page)
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeCloseTo(145 * scale)
+      const size = await page.evaluate(() => window.__LILLIS_TEST__!.playerSize())
+      expect(size.width).toBeCloseTo(142 * scale)
+      expect(size.height).toBeCloseTo(141 * scale)
+      expect(size.hitboxWidth).toBeCloseTo(800 / 844 * 142 * scale)
+    })
+
+    if (name === 'iPhone 14 portrait') {
+      test('renders a narrower rainbow without reducing touch targets', async ({ page }) => {
+        // Keep the first collectible away from the horizontal section of trail being measured.
+        await page.addInitScript(() => { Math.random = () => 0.99 })
+        await startMeadow(page)
+        const start = await playerPosition(page)
+        await expect.poll(() => page.evaluate((startX) => {
+          if (window.__LILLIS_TEST__!.playerPosition().x < startX + 115) return false
+          document.querySelector<HTMLButtonElement>('.pause-button')!.click()
+          return true
+        }, start.x)).toBe(true)
+        const stoppedAt = await playerPosition(page)
+        const thickness = await expectRainbowInRegion(page, {
+          left: stoppedAt.x - 80,
+          right: stoppedAt.x - 60,
+          top: start.y - 20,
+          bottom: start.y + 34,
+        })
+        expect(thickness).toBeGreaterThanOrEqual(26)
+        expect(thickness).toBeLessThanOrEqual(30)
+        await page.getByRole('button', { name: 'Weiterspielen' }).click()
+        await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeInViewport({ ratio: 1 })
+        const touchSizes = await page.locator('.control-button').evaluateAll((buttons) => buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect()
+          return Math.min(width, height)
+        }))
+        expect(Math.min(...touchSizes)).toBeGreaterThanOrEqual(64)
+      })
+    }
+  })
+}
 
 test('opposite directions are ignored while side turns remain available', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })

@@ -34,6 +34,8 @@ Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnun
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 
+Auf kleinen Smartphone-Bildschirmen sind Einhorn, Zubehör und Regenbogenspur im Hoch- und Querformat auf 75 % skaliert. Das Einhorn bewegt sich dort entsprechend langsamer; die Richtungstasten bleiben gleich groß. Auf Tablets und PCs ändert sich die Skalierung nicht.
+
 ## Als App auf dem Tablet ablegen
 
 Die über HTTPS bereitgestellte Seite kann mit dem bereitgestellten PNG als Symbol zum Home-Bildschirm hinzugefügt werden:
