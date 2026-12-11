@@ -31,6 +31,7 @@ describe('game state', () => {
     const state = loadState()
     expect(state.completedWorlds).toEqual(['meadow'])
     expect(state.equipped.crown).toBe(false)
+    expect(state.equipped).toMatchObject({ trail: 'rainbow', companion: false })
     expect(state.parent.timerMinutes).toBe(10)
     expect(state.parent.increasingSpeed).toBe(false)
   })
@@ -40,6 +41,18 @@ describe('game state', () => {
     const state = loadState()
     expect(isWorldUnlocked('starlight', state.completedWorlds)).toBe(true)
     expect(state.completedWorlds).not.toContain('starlight')
+  })
+
+  it('only loads the new rewards when the associated worlds have been completed', () => {
+    const equipped = { trail: 'candy', companion: true }
+    localStorage.setItem('lillis-einhorn-state', JSON.stringify({ completedWorlds: ['meadow', 'clouds'], equipped }))
+    expect(loadState().equipped).toMatchObject({ trail: 'rainbow', companion: false })
+
+    const completedWorlds = ['meadow', 'clouds', 'candy', 'starlight']
+    localStorage.setItem('lillis-einhorn-state', JSON.stringify({ completedWorlds, equipped }))
+    expect(loadState().equipped).toMatchObject(equipped)
+    localStorage.setItem('lillis-einhorn-state', JSON.stringify({ completedWorlds, equipped: { ...equipped, trail: 'unknown' } }))
+    expect(loadState().equipped.trail).toBe('rainbow')
   })
 })
 

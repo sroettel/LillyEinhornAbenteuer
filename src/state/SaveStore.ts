@@ -1,3 +1,4 @@
+import { TRAIL_STYLES } from '../config/trailStyles.ts'
 import { WORLDS, type WorldId } from '../config/worlds.ts'
 import { DEFAULT_GAME_STATE, type GameState } from './GameState.ts'
 
@@ -15,6 +16,7 @@ export function loadState(): GameState {
     const equipped = isRecord(value.equipped) ? value.equipped : {}
     const audio = isRecord(value.audio) ? value.audio : {}
     const parent = isRecord(value.parent) ? value.parent : {}
+    const trail = completedWorlds.includes('candy') ? TRAIL_STYLES.find((style) => style.id === equipped.trail) : undefined
     return {
       version: 1,
       completedWorlds: [...new Set(completedWorlds)],
@@ -23,6 +25,8 @@ export function loadState(): GameState {
       equipped: {
         wings: cosmetics.wings === true && equipped.wings === true,
         crown: cosmetics.crown === true && equipped.crown === true,
+        companion: completedWorlds.includes('starlight') && equipped.companion === true,
+        trail: trail?.id ?? DEFAULT_GAME_STATE.equipped.trail,
       },
       audio: { muted: audio.muted === true },
       parent: {

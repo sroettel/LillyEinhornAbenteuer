@@ -10,10 +10,10 @@ Das Abenteuer besteht aus vier aufeinanderfolgenden Welten:
 
 1. **Wiese** - schaltet die Flügel frei
 2. **Wolken** - schaltet die Krone frei
-3. **Zuckerland** - schaltet Sternenland frei
-4. **Sternenland** - schließt das Abenteuer unter einem funkelnden Nachthimmel ab
+3. **Zuckerland** - schaltet Sternenland und die Zauberspur frei: Regenbogen, Zuckerstreifen oder Sternenfunkeln
+4. **Sternenland** - schaltet den Sternchen-Freund frei, der neben dem Einhorn herfliegt und bei jedem Schatz jubelt
 
-Freigeschaltete Flügel und Kronen können im Menü angelegt werden. Fortschritt, Audioeinstellung und Schmuckauswahl werden lokal im Browser gespeichert.
+Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnung, auch bei einer Wiederholung. Die Freischaltung wird nur beim ersten Erhalt gefeiert. Im Hauptmenü zeigt **Einhorn schmücken** weiterhin alle Belohnungen. Bereits abgeschlossene Welten zählen auch bei älteren Spielständen. Die Belohnungen ändern nur das Aussehen und haben keinen Einfluss auf Kollisionen oder Tempo. Fortschritt, Audioeinstellung und Schmuckauswahl werden lokal im Browser gespeichert.
 
 ## Bedienung
 
@@ -23,6 +23,17 @@ Freigeschaltete Flügel und Kronen können im Menü angelegt werden. Fortschritt
 - **Ton:** Lautsprecher-Schaltfläche im Menü oder während des Spiels
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
+
+## Als App auf dem Tablet ablegen
+
+Die über HTTPS bereitgestellte Seite kann mit dem bereitgestellten PNG als Symbol zum Home-Bildschirm hinzugefügt werden:
+
+- **iPad (Safari):** Teilen-Menü öffnen und **Zum Home-Bildschirm** wählen; falls angeboten, **Als Web-App öffnen** aktivieren.
+- **Samsung-/Android-Tablet (Chrome oder Samsung Internet):** Browser-Menü öffnen und **Zum Startbildschirm hinzufügen** beziehungsweise **App installieren** wählen.
+
+Die Verknüpfung startet das Spiel in einer eigenständigen Ansicht ohne die normale Browserleiste. Das Apple-Touch-Icon und die Android-Icons verwenden das vollständige Bild ohne Beschnitt. Manifest und Icon-Pfade funktionieren auch im Unterverzeichnis von GitHub Pages.
+
+Eine Offline-Funktion ist damit nicht verbunden; zum Laden des Spiels wird weiterhin eine Internetverbindung benötigt. Nach einem späteren Symbolwechsel muss eine vorhandene Verknüpfung gegebenenfalls entfernt und neu hinzugefügt werden.
 
 ## Elternbereich
 

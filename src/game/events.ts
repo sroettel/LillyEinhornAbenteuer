@@ -1,3 +1,6 @@
+import type { WorldId } from '../config/worlds.ts'
+import type { EquippedCosmetics } from '../state/GameState.ts'
+
 export const GAME_EVENTS = {
   startWorld: 'lillis:start-world',
   progress: 'lillis:progress',
@@ -7,10 +10,8 @@ export const GAME_EVENTS = {
   touchDirection: 'lillis:touch-direction',
 } as const
 
-export interface StartWorldRequest {
-  worldId: import('../config/worlds.ts').WorldId
-  wings: boolean
-  crown: boolean
+export interface StartWorldRequest extends EquippedCosmetics {
+  worldId: WorldId
   increasingSpeed: boolean
 }
 

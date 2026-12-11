@@ -1,19 +1,21 @@
 import Phaser from 'phaser'
+import { TRAIL_STYLES } from '../../config/trailStyles.ts'
 import { COLLECTIBLES_PER_LEVEL, COLLECTIBLE_KINDS, getWorld, WORLDS, type CollectibleKind, type WorldId } from '../../config/worlds.ts'
 import { GAME_EVENTS, type StartWorldRequest, type TouchDirectionEvent } from '../events.ts'
 
-interface TrailPoint { x: number; y: number; startsSegment?: boolean }
+interface TrailPoint { x: number; y: number; startsSegment?: boolean; sparkles?: boolean }
 
 const BASE_MOVE_SPEED = 145
 const MOVE_SPEED_PER_WORLD = 15
-const RAINBOW_COLORS = [0xf05d92, 0xf28b36, 0xffd45c, 0x4ec978, 0x45bfd0, 0x8c63bd] as const
 const TRAIL_COLLISION_DISTANCE = 30
 const SAFE_TRAIL_POINTS = 12
+const COMPANION_SCALE = 0.72
 
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Image
   private wings?: Phaser.GameObjects.Image
   private crown?: Phaser.GameObjects.Image
+  private companion?: Phaser.GameObjects.Image
   private collectible?: Phaser.Physics.Arcade.Image
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys
   private background!: Phaser.GameObjects.Graphics
@@ -22,8 +24,10 @@ export class PlayScene extends Phaser.Scene {
   private moveSpeed = BASE_MOVE_SPEED
   private collected = 0
   private trailPoints: TrailPoint[] = []
+  private trailStyle: typeof TRAIL_STYLES[number] = TRAIL_STYLES[0]
+  private trailPointCount = 0
   private heading = new Phaser.Math.Vector2(1, 0)
-  private isGameOver = false
+  private roundEnded = false
   private startsNewTrailSegment = false
 
   constructor() { super('play') }
@@ -34,11 +38,14 @@ export class PlayScene extends Phaser.Scene {
     this.moveSpeed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
     this.collected = 0
     this.trailPoints = []
+    this.trailStyle = TRAIL_STYLES.find((style) => style.id === data.trail) ?? TRAIL_STYLES[0]
+    this.trailPointCount = 0
     this.heading.set(1, 0)
-    this.isGameOver = false
+    this.roundEnded = false
     this.startsNewTrailSegment = false
     this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(1).setScale(0.92) : undefined
     this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(3).setScale(0.95) : undefined
+    this.companion = data.companion ? this.add.image(0, 0, 'star-companion').setDepth(3).setScale(COMPANION_SCALE) : undefined
   }
 
   create(): void {
@@ -48,6 +55,7 @@ export class PlayScene extends Phaser.Scene {
     this.player = this.physics.add.image(this.scale.width * 0.32, this.scale.height * 0.55, 'unicorn')
     this.player.setDisplaySize(142, 141).setDepth(2)
     this.player.body?.setSize(800, 790).setOffset(22, 25)
+    this.updateCosmetics(0)
     this.cursors = this.input.keyboard?.createCursorKeys() ?? ({} as Phaser.Types.Input.Keyboard.CursorKeys)
     this.spawnCollectible()
     this.game.events.emit(GAME_EVENTS.progress, this.collected)
@@ -67,8 +75,8 @@ export class PlayScene extends Phaser.Scene {
     })
   }
 
-  update(): void {
-    if (this.isGameOver) return
+  update(time: number): void {
+    if (this.roundEnded) return
 
     if (Phaser.Input.Keyboard.JustDown(this.cursors.left)) this.steer('left')
     else if (Phaser.Input.Keyboard.JustDown(this.cursors.right)) this.steer('right')
@@ -78,13 +86,13 @@ export class PlayScene extends Phaser.Scene {
     this.player.setVelocity(this.heading.x * this.moveSpeed, this.heading.y * this.moveSpeed)
     if (this.heading.x !== 0) this.player.setFlipX(this.heading.x < 0)
     this.wrapPlayer()
-    this.updateCosmetics()
+    this.updateCosmetics(time)
     this.updateTrail()
     if (this.hasCrossedTrail()) this.endGame()
   }
 
   collectForTest(): boolean {
-    if (!this.sys.isActive() || !this.physics?.add || !this.player?.active) return false
+    if (!this.sys.isActive() || this.roundEnded || !this.physics?.add || !this.player?.active) return false
     if (!this.collectible) this.spawnCollectible()
     this.collect(true)
     return true
@@ -187,10 +195,16 @@ export class PlayScene extends Phaser.Scene {
     this.collectible = undefined
     this.collected += 1
     this.sparkle(x, y)
+    if (this.companion) {
+      this.tweens.killTweensOf(this.companion)
+      this.companion.setScale(COMPANION_SCALE).setAngle(0)
+      this.tweens.add({ targets: this.companion, scale: 1, angle: -16, duration: 180, yoyo: true, ease: 'Sine.inOut' })
+    }
     this.cameras.main.flash(120, 255, 244, 180, false)
     this.game.events.emit(GAME_EVENTS.progress, this.collected)
     this.game.events.emit(GAME_EVENTS.pickup, this.collected)
     if (this.collected >= COLLECTIBLES_PER_LEVEL) {
+      this.roundEnded = true
       this.player.setVelocity(0)
       this.physics.pause()
       this.game.events.emit(GAME_EVENTS.levelComplete, this.worldId)
@@ -200,7 +214,7 @@ export class PlayScene extends Phaser.Scene {
     else this.time.delayedCall(300, () => this.spawnCollectible())
   }
 
-  private updateCosmetics(): void {
+  private updateCosmetics(time: number): void {
     if (this.wings) {
       const wingOffsetX = this.player.flipX ? 44 : -44
       this.wings.setPosition(this.player.x + wingOffsetX, this.player.y - 32)
@@ -211,6 +225,10 @@ export class PlayScene extends Phaser.Scene {
       this.crown.setPosition(this.player.x + crownOffsetX, this.player.y - 69)
       this.crown.setFlipX(this.player.flipX)
       this.crown.setAngle(this.player.flipX ? -6 : 6)
+    }
+    if (this.companion) {
+      const offsetX = this.player.flipX ? 66 : -66
+      this.companion.setPosition(this.player.x + offsetX, this.player.y - 62 + Math.sin(time / 300) * 6)
     }
   }
 
@@ -262,7 +280,11 @@ export class PlayScene extends Phaser.Scene {
       }
       const previousPoint = this.trailPoints.at(-1)
       if (!previousPoint || Phaser.Math.Distance.BetweenPoints(previousPoint, nextPoint) > 3) {
-        this.trailPoints.push(nextPoint)
+        this.trailPoints.push({
+          ...nextPoint,
+          sparkles: this.trailStyle.id === 'starlight' && this.trailPointCount % 5 === 0,
+        })
+        this.trailPointCount += 1
         this.startsNewTrailSegment = false
       }
     }
@@ -270,9 +292,17 @@ export class PlayScene extends Phaser.Scene {
     if (this.trailPoints.length > maxPoints) this.trailPoints.splice(0, this.trailPoints.length - maxPoints)
     this.trail.clear()
     this.drawTrailStripe(0xffffff, 46, 0, 0.24)
-    RAINBOW_COLORS.forEach((color, colorIndex) => {
+    this.trailStyle.colors.forEach((color, colorIndex) => {
       this.drawTrailStripe(color, 7, colorIndex * 6 - 15, 0.96)
     })
+    if (this.trailStyle.id === 'starlight') {
+      this.trail.fillStyle(0xffffff)
+      for (const { x, y, sparkles } of this.trailPoints) {
+        if (!sparkles) continue
+        this.trail.fillTriangle(x - 5, y, x + 5, y, x, y - 8)
+        this.trail.fillTriangle(x - 5, y, x + 5, y, x, y + 8)
+      }
+    }
   }
 
   private hasCrossedTrail(): boolean {
@@ -285,7 +315,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private endGame(): void {
-    this.isGameOver = true
+    this.roundEnded = true
     this.player.setVelocity(0)
     this.physics.pause()
     this.tweens.add({

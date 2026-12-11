@@ -1,18 +1,26 @@
 import type Phaser from 'phaser'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Home, LockKeyhole,
-  Feather, Info, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX,
+  Feather, Info, Pause, Play, RotateCcw, Settings, Sparkles, Star, Volume2, VolumeX,
   createIcons,
 } from 'lucide'
+import { TRAIL_STYLES } from '../config/trailStyles.ts'
 import { COLLECTIBLES_PER_LEVEL, getNextWorld, isWorldUnlocked, WORLDS, type WorldId } from '../config/worlds.ts'
 import { GAME_EVENTS, type StartWorldRequest, type TouchDirectionEvent } from '../game/events.ts'
 import { SoundSynth } from '../game/systems/SoundSynth.ts'
+import { DEFAULT_GAME_STATE, type EquippedCosmetics } from '../state/GameState.ts'
 import { createPinCredentials, isValidPin, verifyPin } from '../state/ParentPin.ts'
 import { loadState, saveState } from '../state/SaveStore.ts'
 import { clearSessionTimer, getSessionDeadline, isSessionExpired } from '../state/SessionTimer.ts'
 
-const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Feather, Home, Info, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Volume2, VolumeX }
+const ICONS = { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crown, Feather, Home, Info, LockKeyhole, Pause, Play, RotateCcw, Settings, Sparkles, Star, Volume2, VolumeX }
 const ASSET_BASE = import.meta.env.BASE_URL
+const WORLD_REWARDS = {
+  meadow: { id: 'wings', label: 'Flügel', icon: 'feather' },
+  clouds: { id: 'crown', label: 'Krone', icon: 'crown' },
+  candy: { id: 'trail', label: 'Zauberspur', icon: 'sparkles' },
+  starlight: { id: 'companion', label: 'Sternchen-Freund', icon: 'star' },
+} as const satisfies Record<WorldId, { id: keyof EquippedCosmetics; label: string; icon: string }>
 
 export class AppUI {
   private game: Phaser.Game
@@ -152,20 +160,46 @@ export class AppUI {
   }
 
   private completeWorld(worldId: WorldId): void {
+    const newReward = !this.isRewardAvailable(worldId)
     if (!this.state.completedWorlds.includes(worldId)) this.state.completedWorlds.push(worldId)
     this.state.totalCollected += COLLECTIBLES_PER_LEVEL
-    if (worldId === 'meadow') this.state.cosmetics.wings = true
-    if (worldId === 'clouds') this.state.cosmetics.crown = true
+    const { id } = WORLD_REWARDS[worldId]
+    if (id === 'wings' || id === 'crown') this.state.cosmetics[id] = true
     saveState(this.state)
     this.stopTimerCheck()
     this.sound.stopMelody()
     this.sound.playVictory()
+    this.showVictory(worldId, newReward)
+  }
+
+  private isRewardAvailable(worldId: WorldId): boolean {
+    const { id } = WORLD_REWARDS[worldId]
+    return id === 'wings' || id === 'crown' ? this.state.cosmetics[id] : this.state.completedWorlds.includes(worldId)
+  }
+
+  private showVictory(worldId: WorldId, newReward: boolean): void {
     const next = getNextWorld(worldId)
-    this.render(`<section class="screen-overlay celebration"><div class="celebration-burst">✦</div><h1>${next ? 'Welt geschafft!' : 'Alles geschafft!'}</h1><div class="celebration-actions">${next ? `<button class="round-action primary" type="button" data-next="${next}" aria-label="Nächste Welt"><i data-lucide="arrow-right"></i></button>` : ''}<button class="round-action" type="button" data-action="home" aria-label="Zum Menü"><i data-lucide="home"></i></button></div></section>`)
-    this.root.querySelector<HTMLButtonElement>('[data-next]')?.addEventListener('click', () => {
+    const reward = this.isRewardAvailable(worldId) ? WORLD_REWARDS[worldId] : undefined
+    this.render(`<section class="screen-overlay celebration">
+      <div class="celebration-burst" aria-hidden="true">✦</div>
+      <h1>${next ? 'Welt geschafft!' : 'Alles geschafft!'}</h1>
+      ${reward ? `<p>${reward.label}${newReward ? ' freigeschaltet!' : ''}</p>` : ''}
+      <div class="celebration-actions">
+        ${reward ? '<button class="text-button" type="button" data-action="try-reward">Anprobieren</button>' : ''}
+        ${next ? `<button class="round-action primary" type="button" data-next="${next}" aria-label="Nächste Welt"><i data-lucide="arrow-right"></i></button>` : ''}
+        <button class="round-action" type="button" data-action="home" aria-label="Zum Menü"><i data-lucide="home"></i></button>
+      </div>
+    </section>`)
+    if (next) this.root.querySelector<HTMLButtonElement>('[data-next]')?.addEventListener('click', () => {
       this.game.scene.stop('play')
       this.game.scene.start('menu')
-      this.startWorld(next!)
+      this.startWorld(next)
+    })
+    this.root.querySelector<HTMLButtonElement>('[data-action="try-reward"]')?.addEventListener('click', () => {
+      this.showCosmetics(() => {
+        this.showVictory(worldId, newReward)
+        this.root.querySelector<HTMLButtonElement>('[data-action="try-reward"]')?.focus()
+      }, worldId)
     })
     this.root.querySelector<HTMLButtonElement>('[data-action="home"]')?.addEventListener('click', () => this.returnHome())
   }
@@ -206,17 +240,55 @@ export class AppUI {
     this.root.querySelector<HTMLButtonElement>('[data-action="home"]')?.addEventListener('click', () => this.showMenu())
   }
 
-  private showCosmetics(): void {
-    const wingsDisabled = !this.state.cosmetics.wings
-    const crownDisabled = !this.state.cosmetics.crown
-    this.render(`<section class="screen-overlay"><div class="choice-panel"><h1>Einhorn schmücken</h1><div class="cosmetic-grid"><button class="cosmetic-button ${this.state.equipped.wings ? 'is-selected' : ''}" data-cosmetic="wings" type="button" ${wingsDisabled ? 'disabled' : ''}><i data-lucide="feather"></i><span>${wingsDisabled ? 'Nach der Wiese' : 'Flügel'}</span></button><button class="cosmetic-button ${this.state.equipped.crown ? 'is-selected' : ''}" data-cosmetic="crown" type="button" ${crownDisabled ? 'disabled' : ''}><i data-lucide="crown"></i><span>${crownDisabled ? 'Nach den Wolken' : 'Krone'}</span></button></div><button class="round-action" data-action="home" type="button" aria-label="Zurück"><i data-lucide="home"></i></button></div></section>`)
-    this.root.querySelectorAll<HTMLButtonElement>('[data-cosmetic]').forEach((button) => button.addEventListener('click', () => {
-      const cosmetic = button.dataset.cosmetic as 'wings' | 'crown'
-      this.state.equipped[cosmetic] = !this.state.equipped[cosmetic]
-      saveState(this.state)
-      this.showCosmetics()
-    }))
-    this.root.querySelector<HTMLButtonElement>('[data-action="home"]')?.addEventListener('click', () => this.showMenu())
+  private showCosmetics(onBack = () => this.showMenu(), rewardWorld?: WorldId): void {
+    const showTrails = !rewardWorld || WORLD_REWARDS[rewardWorld].id === 'trail'
+    const trailUnlocked = this.isRewardAvailable('candy')
+    const accessories = WORLDS.flatMap(({ id: worldId, name }) => {
+      const reward = WORLD_REWARDS[worldId]
+      if (reward.id === 'trail' || (rewardWorld && worldId !== rewardWorld)) return []
+      return [{ ...reward, unlocked: this.isRewardAvailable(worldId), hint: name }]
+    })
+    this.render(`<section class="screen-overlay">
+      <div class="choice-panel credits-panel">
+        <h1>Einhorn schmücken</h1>
+        <div class="credits-content">
+          ${accessories.length ? `<div class="cosmetic-grid">
+            ${accessories.map(({ id, icon, label, unlocked, hint }) => `<button class="cosmetic-button${this.state.equipped[id] ? ' is-selected' : ''}" data-cosmetic="${id}" type="button" aria-pressed="${this.state.equipped[id]}" ${unlocked ? '' : 'disabled'}>
+              <i data-lucide="${icon}" aria-hidden="true"></i><span>${label}</span>${unlocked ? '' : `<small>${hint}</small>`}
+            </button>`).join('')}
+          </div>` : ''}
+          ${showTrails ? `<h2 id="trail-title">${WORLD_REWARDS.candy.label}</h2>
+          ${trailUnlocked ? '' : '<p>Nach dem Zuckerland</p>'}
+          <div class="cosmetic-grid" role="group" aria-labelledby="trail-title">
+            ${TRAIL_STYLES.map(({ id, label }) => `<button class="cosmetic-button${this.state.equipped.trail === id ? ' is-selected' : ''}" data-trail="${id}" type="button" aria-pressed="${this.state.equipped.trail === id}" ${trailUnlocked || id === 'rainbow' ? '' : 'disabled'}>${label}</button>`).join('')}
+          </div>` : ''}
+        </div>
+        <button class="round-action" data-action="home" type="button" aria-label="Zurück"><i data-lucide="home"></i></button>
+      </div>
+    </section>`)
+    for (const { id } of accessories) {
+      const button = this.root.querySelector<HTMLButtonElement>(`[data-cosmetic="${id}"]`)
+      button?.addEventListener('click', () => {
+        this.state.equipped[id] = !this.state.equipped[id]
+        button.setAttribute('aria-pressed', String(this.state.equipped[id]))
+        button.classList.toggle('is-selected', this.state.equipped[id])
+        saveState(this.state)
+      })
+    }
+    const trailButtons = this.root.querySelectorAll<HTMLButtonElement>('[data-trail]')
+    for (const { id } of TRAIL_STYLES) {
+      this.root.querySelector<HTMLButtonElement>(`[data-trail="${id}"]`)?.addEventListener('click', () => {
+        this.state.equipped.trail = id
+        trailButtons.forEach((button) => {
+          const selected = button.dataset.trail === id
+          button.setAttribute('aria-pressed', String(selected))
+          button.classList.toggle('is-selected', selected)
+        })
+        saveState(this.state)
+      })
+    }
+    this.root.querySelector<HTMLButtonElement>('[data-action="home"]')?.addEventListener('click', onBack)
+    if (rewardWorld) this.root.querySelector<HTMLButtonElement>('.cosmetic-button[aria-pressed="true"], [data-cosmetic]:enabled')?.focus()
   }
 
   private showPinPrompt(onSuccess: () => void): void {
@@ -254,7 +326,7 @@ export class AppUI {
       this.state.completedWorlds = []
       this.state.totalCollected = 0
       this.state.cosmetics = { wings: false, crown: false }
-      this.state.equipped = { wings: false, crown: false }
+      this.state.equipped = { ...DEFAULT_GAME_STATE.equipped }
       saveState(this.state)
       this.showParentPanel()
     })

@@ -13,6 +13,48 @@ async function configureFirstRun(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
 }
 
+test('tablet home-screen metadata serves square app icons', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes')
+  const links = await page.evaluate(() => ({
+    manifest: document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href,
+    appleIcon: document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')!.href,
+    favicon: document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href,
+  }))
+  const manifestResponse = await page.request.get(links.manifest)
+  expect(manifestResponse.ok()).toBe(true)
+  const manifest: {
+    start_url: string
+    scope: string
+    display: string
+    icons: { src: string; sizes: string; type: string }[]
+  } = await manifestResponse.json()
+  expect(manifest.display).toBe('standalone')
+  expect(new URL(manifest.start_url, links.manifest).href).toBe(page.url())
+  expect(new URL(manifest.scope, links.manifest).href).toBe(page.url())
+  expect(manifest.icons).toEqual(expect.arrayContaining([
+    expect.objectContaining({ sizes: '192x192', type: 'image/png' }),
+    expect.objectContaining({ sizes: '512x512', type: 'image/png' }),
+  ]))
+
+  const icons = [
+    { url: links.appleIcon, size: 180 },
+    { url: links.favicon, size: 192 },
+    ...manifest.icons.map((icon) => ({
+      url: new URL(icon.src, links.manifest).href,
+      size: Number(icon.sizes.split('x')[0]),
+    })),
+  ]
+  for (const icon of icons) {
+    const response = await page.request.get(icon.url)
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toContain('image/png')
+    const png = PNG.sync.read(await response.body())
+    expect(png.width).toBe(icon.size)
+    expect(png.height).toBe(icon.size)
+  }
+})
+
 test('credits provide music attribution and third-party notices', async ({ page }) => {
   await configureFirstRun(page)
   await page.getByRole('button', { name: 'Credits und Lizenzen' }).click()
@@ -207,22 +249,71 @@ test('crossing the rainbow ends the game and allows a retry', async ({ page }, t
 })
 
 test('four worlds unlock in order and cosmetics persist', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 768 })
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 768, height: 1024 })
   await configureFirstRun(page)
+  const dressUp = page.getByRole('button', { name: 'Einhorn schmücken' })
+  const tryReward = page.getByRole('button', { name: 'Anprobieren' })
+  const back = page.getByRole('button', { name: 'Zurück' })
+  const candyTrail = page.getByRole('button', { name: 'Zuckerstreifen' })
+  const starTrail = page.getByRole('button', { name: 'Sternenfunkeln' })
+  const rainbowTrail = page.getByRole('button', { name: 'Regenbogen', exact: true })
+  const wings = page.getByRole('button', { name: 'Flügel', exact: true })
+  const crown = page.getByRole('button', { name: 'Krone', exact: true })
+  const companion = page.getByRole('button', { name: /Sternchen-Freund/ })
+
+  await dressUp.click()
+  await expect(candyTrail).toBeDisabled()
+  await expect(starTrail).toBeDisabled()
+  await expect(rainbowTrail).toHaveAttribute('aria-pressed', 'true')
+  await expect(companion).toBeDisabled()
+  await back.click()
+
   await expect(page.getByRole('button', { name: 'Sternenland, gesperrt' })).toBeDisabled()
   await page.getByRole('button', { name: /^Wiese/ }).click()
   await collectLevel(page)
   await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  await expect(page.getByText('Flügel freigeschaltet!')).toBeVisible()
+  await tryReward.click()
+  await expect(wings).toBeEnabled()
+  await expect(crown).toHaveCount(0)
+  await wings.click()
+  await expect(wings).toHaveAttribute('aria-pressed', 'true')
+  await back.click()
   await page.getByRole('button', { name: 'Nächste Welt' }).click()
   await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeVisible()
   await collectLevel(page)
+  await expect(page.getByText('Krone freigeschaltet!')).toBeVisible()
+  await tryReward.click()
+  await expect(wings).toHaveCount(0)
+  await crown.click()
+  await expect(crown).toHaveAttribute('aria-pressed', 'true')
+  await back.click()
   await page.getByRole('button', { name: 'Nächste Welt' }).click()
   await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  await expect(page.getByText('Zauberspur freigeschaltet!')).toBeVisible()
+  await tryReward.click()
+  await expect(companion).toHaveCount(0)
+  await expect(wings).toHaveCount(0)
+  await expect(crown).toHaveCount(0)
+  await candyTrail.click()
+  await expect(candyTrail).toHaveAttribute('aria-pressed', 'true')
+  await starTrail.click()
+  await expect(starTrail).toHaveAttribute('aria-pressed', 'true')
+  await expect(candyTrail).toHaveAttribute('aria-pressed', 'false')
+  await back.click()
   await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
   await page.getByRole('button', { name: 'Nächste Welt' }).click()
   await collectLevel(page)
   await expect(page.getByRole('heading', { name: 'Alles geschafft!' })).toBeVisible()
+  await expect(page.getByText('Sternchen-Freund freigeschaltet!')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nächste Welt' })).toHaveCount(0)
+  await tryReward.click()
+  await expect(starTrail).toHaveCount(0)
+  await companion.click()
+  await expect(companion).toHaveAttribute('aria-pressed', 'true')
+  await back.click()
   await page.getByRole('button', { name: 'Zum Menü' }).click()
   await expect(page.getByRole('button', { name: /Wiese, geschafft/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: /Wolken, geschafft/ })).toBeEnabled()
@@ -233,6 +324,40 @@ test('four worlds unlock in order and cosmetics persist', async ({ page }) => {
   expect(saved.cosmetics).toEqual({ wings: true, crown: true })
   expect(saved.completedWorlds).toEqual(['meadow', 'clouds', 'candy', 'starlight'])
   expect(saved.totalCollected).toBe(40)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+  await dressUp.click()
+  await expect(wings).toHaveAttribute('aria-pressed', 'true')
+  await expect(crown).toHaveAttribute('aria-pressed', 'true')
+  await expect(starTrail).toHaveAttribute('aria-pressed', 'true')
+  await expect(companion).toHaveAttribute('aria-pressed', 'true')
+  await back.click()
+  await page.getByRole('button', { name: /^Zuckerland/ }).click()
+
+  // The purple companion and blue star trail have distinct colors on the candy world canvas.
+  await expect.poll(async () => {
+    const { data } = PNG.sync.read(await page.locator('canvas').screenshot())
+    let companionPixels = 0
+    let trailPixels = 0
+    for (let index = 0; index < data.length; index += 4) {
+      const [red, green, blue] = [data[index], data[index + 1], data[index + 2]]
+      if (red === 215 && green === 156 && blue === 255) companionPixels += 1
+      if (Math.abs(red - 120) < 12 && Math.abs(green - 139) < 12 && Math.abs(blue - 228) < 12) trailPixels += 1
+    }
+    return companionPixels > 50 && trailPixels > 50
+  }).toBe(true)
+
+  await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  await expect(page.getByText('Zauberspur freigeschaltet!')).toHaveCount(0)
+  await expect(page.getByText('Zauberspur', { exact: true })).toBeVisible()
+  await tryReward.click()
+  await expect(starTrail).toHaveAttribute('aria-pressed', 'true')
+  await candyTrail.click()
+  await expect(candyTrail).toHaveAttribute('aria-pressed', 'true')
+  await back.click()
+  await expect(tryReward).toBeFocused()
 })
 
 test('increasing speed persists and can be turned off in parent settings', async ({ page }) => {
