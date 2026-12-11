@@ -2,6 +2,16 @@
 
 Ein kleines, responsives Browser-Spiel, in dem Lilly mit ihrem Regenbogeneinhorn Schätze sammelt und neue Welten sowie Schmuck freischaltet.
 
+**[Jetzt spielen](https://sroettel.github.io/LillyEinhornAbenteuer/)**
+
+## Veröffentlichung mit GitHub Pages
+
+Das Spiel wird unter https://sroettel.github.io/LillyEinhornAbenteuer/ bereitgestellt.
+
+Jeder Push auf `main` startet den Workflow **Deploy to GitHub Pages**. Er installiert die Abhängigkeiten mit `npm ci`, erstellt den Produktions-Build und veröffentlicht ausschließlich den Inhalt von `dist`. Unter **Actions > Deploy to GitHub Pages > Run workflow** kann die Veröffentlichung auch manuell gestartet werden.
+
+In den Repository-Einstellungen muss unter **Settings > Pages > Build and deployment > Source** die Option **GitHub Actions** ausgewählt bleiben. Die relativen Asset-Pfade sind bereits für das Pages-Unterverzeichnis konfiguriert.
+
 ## Spielprinzip
 
 Das Einhorn bewegt sich ohne Unterbrechung durch die aktuelle Welt und hinterlässt eine Regenbogenspur. Sammle zehn Schätze, um die Welt abzuschließen. Wird die eigene Regenbogenspur gekreuzt, endet die Runde und kann direkt neu gestartet werden.
