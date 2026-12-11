@@ -305,7 +305,10 @@ svg {
 }
 
 .title-block {
+  display: grid;
+  gap: clamp(12px, 1.8vw, 24px);
   color: #49364f;
+  font-family: 'Fredoka', sans-serif;
   text-align: right;
   text-shadow: 0 3px 0 rgba(255, 255, 255, 0.9);
 }
@@ -314,20 +317,24 @@ svg {
   display: block;
   color: #286a70;
   font-size: clamp(14px, 1.7vw, 22px);
+  line-height: 1.35;
   text-transform: uppercase;
 }
 
 .title-block h1 {
   margin: 0;
   color: #d93f78;
-  font: 700 clamp(72px, 12vw, 160px)/0.82 'Cooper Black', 'Arial Rounded MT Bold', sans-serif;
+  font-size: clamp(72px, 12vw, 160px);
+  font-weight: 700;
+  line-height: 1.15;
   letter-spacing: 0;
 }
 
 .title-block p {
-  margin: 14px 0 0;
+  margin: 0;
   color: #49364f;
   font-size: clamp(18px, 2.4vw, 32px);
+  line-height: 1.35;
 }
 
 .world-grid {
@@ -697,7 +704,6 @@ svg {
 
   .title-block { text-align: center; }
   .title-block h1 { font-size: clamp(58px, 18vw, 100px); }
-  .title-block p { margin-top: 8px; }
   .world-grid { max-width: 640px; margin: 0 auto; }
   .world-button { aspect-ratio: 0.9; padding: 12px 8px; }
   .world-symbol { min-width: 52px; }
@@ -712,7 +718,7 @@ svg {
 
   .title-block .eyebrow { font-size: 11px; }
   .title-block h1 { font-size: 52px; }
-  .title-block p { margin-top: 4px; font-size: 16px; }
+  .title-block p { font-size: 16px; }
   .world-grid { max-width: 540px; }
   .world-button { height: 120px; aspect-ratio: auto; padding: 8px; }
   .world-symbol { width: 52px; min-width: 44px; font-size: 36px; }

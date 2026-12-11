@@ -1,4 +1,6 @@
 import Phaser from 'phaser'
+import '@fontsource/fredoka/400.css'
+import '@fontsource/fredoka/700.css'
 import './game.css'
 import { createGameConfig } from './game/gameConfig.ts'
 import type { PlayScene } from './game/scenes/PlayScene.ts'

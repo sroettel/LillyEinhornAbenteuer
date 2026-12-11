@@ -112,7 +112,9 @@ tests/e2e/            Playwright-Browsertests
 
 **Bilder:** `Einhorn.png` und `LillyReady.png` wurden vom Projektinhaber mit Copilot-KI-Bildgenerierung erstellt, ausgewählt und für dieses private Projekt eingebunden.
 
-Die vollständigen Hinweise und Lizenztexte für Phaser, EventEmitter3, Lucide/Feather und die Musik stehen in [`public/THIRD_PARTY_NOTICES.txt`](public/THIRD_PARTY_NOTICES.txt). Sie sind außerdem über den Info-Button im Spiel erreichbar.
+**Schrift:** Der Menütitel verwendet [Fredoka](https://fonts.google.com/specimen/Fredoka) unter der SIL Open Font License 1.1. Die Webfont wird zusammen mit dem Spiel ausgeliefert, nicht von einem externen Font-Dienst geladen. Damit verwendet der Titel auf Windows, macOS und iPadOS dieselbe Schrift, unabhängig von installierten Systemschriften.
+
+Die vollständigen Hinweise und Lizenztexte für Fredoka, Phaser, EventEmitter3, Lucide/Feather und die Musik stehen in [`public/THIRD_PARTY_NOTICES.txt`](public/THIRD_PARTY_NOTICES.txt). Sie sind außerdem über den Info-Button im Spiel erreichbar.
 
 ## Rechte
 

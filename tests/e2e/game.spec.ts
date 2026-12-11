@@ -126,6 +126,53 @@ async function expectRainbowInRegion(
   expect(matches.every((count) => count > 10)).toBe(true)
 }
 
+test('menu title uses a bundled font with clear spacing across screen sizes', async ({ page }) => {
+  await configureFirstRun(page)
+  await page.evaluate(() => document.fonts.ready)
+  const loadedWeights = await page.evaluate(() => [...document.fonts]
+    .filter((font) => font.family.replaceAll('"', '') === 'Fredoka' && font.status === 'loaded')
+    .map((font) => font.weight),
+  )
+  expect(loadedWeights).toEqual(expect.arrayContaining(['400', '700']))
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1180, height: 820 },
+    { width: 1024, height: 768 },
+    { width: 768, height: 1024 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 375, height: 667 },
+  ]) {
+    await page.setViewportSize(viewport)
+    const spacing = await page.locator('.title-block').evaluate((header) => {
+      const eyebrow = header.querySelector('.eyebrow')!
+      const title = header.querySelector('h1')!
+      const subtitle = header.querySelector('p')!
+      const titleText = document.createRange()
+      titleText.selectNodeContents(title)
+      const subtitleText = document.createRange()
+      subtitleText.selectNodeContents(subtitle)
+      return {
+        fonts: [title, subtitle].map((element) =>
+          getComputedStyle(element).fontFamily.split(',')[0].replaceAll('"', '').trim(),
+        ),
+        aboveTitle: title.getBoundingClientRect().top - eyebrow.getBoundingClientRect().bottom,
+        belowTitle: subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+        betweenText: subtitleText.getBoundingClientRect().top - titleText.getBoundingClientRect().bottom,
+      }
+    })
+    const screen = `${viewport.width}x${viewport.height}`
+    expect(spacing.fonts, screen).toEqual(['Fredoka', 'Fredoka'])
+    expect(spacing.aboveTitle, screen).toBeGreaterThanOrEqual(11.9)
+    expect(spacing.belowTitle, screen).toBeGreaterThanOrEqual(11.9)
+    expect(spacing.betweenText, screen).toBeGreaterThanOrEqual(8)
+    await expect(page.locator('.title-block')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: /^Wiese/ })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Sternenland, gesperrt' })).toBeInViewport({ ratio: 1 })
+  }
+})
+
 test('desktop setup, menu and gameplay render correctly', async ({ page }, testInfo) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 900 })
