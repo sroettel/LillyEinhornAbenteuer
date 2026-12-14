@@ -374,43 +374,53 @@ for (const { name, screen, viewport, touch, scale } of [
     })
 
     if (name === 'iPhone 14 portrait') {
-      test('touch arrows keep steering after repeated rotation', async ({ page }) => {
-        await startMeadow(page)
+      for (const missingEvent of [null, 'pointerdown', 'touchstart'] as const) {
+        test(`touch arrows keep steering after repeated rotation (${missingEvent ?? 'no event'} missing)`, async ({ page }) => {
+          await startMeadow(page)
+          if (missingEvent) {
+            await page.evaluate((type) => {
+              document.addEventListener(type, (event) => {
+                if (event.target instanceof Element && event.target.closest('.control-button')) {
+                  event.stopImmediatePropagation()
+                }
+              }, { capture: true })
+            }, missingEvent)
+          }
 
-        for (const turn of [
-          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
-          { viewport: { width: 750, height: 340 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
-          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
-          { viewport: { width: 750, height: 340 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
-          { viewport: { width: 390, height: 664 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
-        ] as const) {
-          await page.setViewportSize(turn.viewport)
-          await expect(page.locator('canvas')).toHaveJSProperty('width', turn.viewport.width)
-          await expect(page.locator('canvas')).toHaveJSProperty('height', turn.viewport.height)
-          const before = await playerPosition(page)
-          await page.getByRole('button', { name: turn.arrow }).tap()
-          await expect.poll(async () => turn.direction * ((await playerPosition(page))[turn.axis] - before[turn.axis]),
-            { timeout: 1_000 },
-          ).toBeGreaterThan(6)
-        }
-      })
-
-      test('a touch arrow still turns the unicorn when touch pointerdown is not delivered', async ({ page }) => {
-        await startMeadow(page)
-        await page.setViewportSize({ width: 750, height: 340 })
-        await expect(page.locator('canvas')).toHaveJSProperty('width', 750)
-        await page.setViewportSize({ width: 390, height: 664 })
-        await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
-        await page.evaluate(() => {
-          document.addEventListener('pointerdown', (event) => {
-            if (event.pointerType === 'touch' && event.target instanceof Element && event.target.closest('.control-button')) {
-              event.stopImmediatePropagation()
+          for (let rotation = 0; rotation < 3; rotation += 1) {
+            for (const turn of [
+              { viewport: { width: 750, height: 340 }, arrow: 'Nach oben', axis: 'y', direction: -1 },
+              { viewport: { width: 390, height: 664 }, arrow: 'Nach rechts', axis: 'x', direction: 1 },
+            ] as const) {
+              await page.setViewportSize(turn.viewport)
+              await expect(page.locator('canvas')).toHaveJSProperty('width', turn.viewport.width)
+              await expect(page.locator('canvas')).toHaveJSProperty('height', turn.viewport.height)
+              const before = await playerPosition(page)
+              await page.getByRole('button', { name: turn.arrow }).tap()
+              await expect.poll(async () => {
+                const delta = turn.direction * ((await playerPosition(page))[turn.axis] - before[turn.axis])
+                const span = turn.axis === 'x' ? turn.viewport.width : turn.viewport.height
+                return delta < -span / 2 ? delta + span : delta > span / 2 ? delta - span : delta
+              }, { timeout: 1_000, message: `${turn.arrow}, rotation ${rotation + 1}, starting at ${JSON.stringify(before)}` }).toBeGreaterThan(6)
             }
-          }, { capture: true })
+          }
         })
+      }
 
+      test('cancelled touch pointers release the arrow and allow another press after rotation', async ({ page }) => {
+        await startMeadow(page)
+        const up = page.getByRole('button', { name: 'Nach oben' })
+        await up.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 7, button: 0 })
+        await expect(up).toHaveClass(/is-pressed/)
+        await page.setViewportSize({ width: 750, height: 340 })
+        await up.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 7 })
+        await expect(up).not.toHaveClass(/is-pressed/)
+        await page.setViewportSize({ width: 390, height: 664 })
         const before = await playerPosition(page)
-        await page.getByRole('button', { name: 'Nach oben' }).tap()
+        await up.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 8, button: 0 })
+        await expect(up).toHaveClass(/is-pressed/)
+        await up.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 8 })
+        await expect(up).not.toHaveClass(/is-pressed/)
         await expect.poll(async () => (await playerPosition(page)).y, { timeout: 1_000 }).toBeLessThan(before.y - 6)
       })
 

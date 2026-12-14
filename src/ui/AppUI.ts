@@ -159,16 +159,15 @@ export class AppUI {
         button.classList.toggle('is-pressed', pressed)
         this.game.events.emit(GAME_EVENTS.touchDirection, { direction, pressed } satisfies TouchDirectionEvent)
       }
+      // Keep both input paths so a missing event family cannot swallow a turn.
       button.addEventListener('touchstart', () => emit(true), { passive: true })
       button.addEventListener('touchend', () => emit(false), { passive: true })
       button.addEventListener('touchcancel', () => emit(false), { passive: true })
       button.addEventListener('pointerdown', (event) => {
-        if (event.pointerType !== 'touch' && event.button === 0) emit(true)
+        if (event.pointerType === 'touch' || event.button === 0) emit(true)
       })
       for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'] as const) {
-        button.addEventListener(type, (event) => {
-          if (event.pointerType !== 'touch') emit(false)
-        })
+        button.addEventListener(type, () => emit(false))
       }
     })
   }

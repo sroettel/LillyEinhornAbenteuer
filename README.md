@@ -34,6 +34,8 @@ Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnun
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 
+Die Richtungstasten werten Touch- und Pointer-Ereignisse unabhängig voneinander aus, damit auch beim Wechsel der Handy-Ausrichtung ein ausbleibender Ereignistyp die Steuerung nicht blockiert. Abgebrochene Berührungen lösen den gedrückten Zustand ebenfalls wieder auf.
+
 Die Spielfigur verwendet eine Galopp-Animation. Beim Laufen nach links oder rechts wird sie passend gespiegelt; bei Bewegungen nach oben oder unten bleibt die letzte Blickrichtung erhalten. Die Figur wird nicht gedreht. Krone und Flügel sind im passenden Vektorstil gezeichnet und folgen Kopf und Körper in jedem Animationsbild. Der Sternchen-Freund wechselt mit der Blickrichtung die Seite; die freigeschalteten Zauberspuren bleiben erhalten. Bei Pause, Rundenende oder Spielzeitlimit hält auch die Animation an.
 
 Die Spielfigur samt Zubehör ist auf allen Geräten um 10 % größer als zuvor; auf Tablets und PCs misst sie damit 156,2 × 155,1 statt 142 × 141 Pixel. Auf kleinen Smartphone-Bildschirmen bleiben Einhorn und Zubehör im Hoch- und Querformat relativ zur Desktop-Darstellung auf 75 % skaliert und sind damit ebenfalls um 10 % vergrößert. Tempo, Kollisionsfläche und Regenbogenspur bleiben unverändert; auf Smartphones gelten weiterhin das langsamere Tempo und die schmalere Spur. Die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Falls das Einhorn sonst außerhalb der neuen Spielfläche läge, wird es zusammen mit seiner Spur in den sichtbaren Bereich verschoben.
