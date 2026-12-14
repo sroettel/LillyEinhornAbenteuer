@@ -32,6 +32,7 @@ export class AppUI {
   private expired = false
   private currentProgress = 0
   private cleanup: Array<() => void> = []
+  private directionControls?: AbortController
 
   constructor(game: Phaser.Game, root: HTMLDivElement) {
     this.game = game
@@ -59,6 +60,7 @@ export class AppUI {
   }
 
   destroy(): void {
+    this.directionControls?.abort()
     this.stopTimerCheck()
     this.sound.destroy()
     this.cleanup.forEach((dispose) => dispose())
@@ -70,6 +72,7 @@ export class AppUI {
   }
 
   private render(html: string): void {
+    this.directionControls?.abort()
     this.root.innerHTML = html
     createIcons({ icons: ICONS, root: this.root })
   }
@@ -153,23 +156,49 @@ export class AppUI {
   }
 
   private bindDirectionButtons(): void {
-    this.root.querySelectorAll<HTMLButtonElement>('[data-direction]').forEach((button) => {
+    const buttons = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-direction]'))
+    this.directionControls = new AbortController()
+    const { signal } = this.directionControls
+    let pressedButton: HTMLButtonElement | undefined
+    const emit = (button: HTMLButtonElement, pressed: boolean) => {
+      button.classList.toggle('is-pressed', pressed)
       const direction = button.dataset.direction as TouchDirectionEvent['direction']
-      const emit = (pressed: boolean) => {
-        button.classList.toggle('is-pressed', pressed)
-        this.game.events.emit(GAME_EVENTS.touchDirection, { direction, pressed } satisfies TouchDirectionEvent)
-      }
-      // Keep both input paths so a missing event family cannot swallow a turn.
-      button.addEventListener('touchstart', () => emit(true), { passive: true })
-      button.addEventListener('touchend', () => emit(false), { passive: true })
-      button.addEventListener('touchcancel', () => emit(false), { passive: true })
-      button.addEventListener('pointerdown', (event) => {
-        if (event.pointerType === 'touch' || event.button === 0) emit(true)
+      this.game.events.emit(GAME_EVENTS.touchDirection, { direction, pressed } satisfies TouchDirectionEvent)
+    }
+    const release = () => {
+      if (pressedButton) emit(pressedButton, false)
+      pressedButton = undefined
+    }
+    const pressAt = (x: number, y: number): boolean => {
+      const button = buttons.find((candidate) => {
+        const rect = candidate.getBoundingClientRect()
+        return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
       })
-      for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'] as const) {
-        button.addEventListener(type, () => emit(false))
+      if (!button) return false
+      if (pressedButton !== button) release()
+      pressedButton = button
+      emit(button, true)
+      return true
+    }
+    // Capture above the canvas too: rotation can leave the browser's event target out of date.
+    document.addEventListener('touchstart', (event) => {
+      for (const touch of Array.from(event.changedTouches)) {
+        if (pressAt(touch.clientX, touch.clientY) && event.cancelable) event.preventDefault()
       }
-    })
+    }, { capture: true, passive: false, signal })
+    document.addEventListener('pointerdown', (event) => {
+      if ((event.pointerType === 'touch' || event.button === 0) && pressAt(event.clientX, event.clientY)) {
+        event.preventDefault()
+      }
+    }, { capture: true, signal })
+    for (const type of ['touchend', 'touchcancel', 'pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      document.addEventListener(type, release, { capture: true, signal })
+    }
+    for (const button of buttons) button.addEventListener('pointerleave', release, { signal })
+    for (const type of ['resize', 'orientationchange', 'blur'] as const) {
+      window.addEventListener(type, release, { signal })
+    }
+    signal.addEventListener('abort', release, { once: true })
   }
 
   private updateProgress(count: number): void {

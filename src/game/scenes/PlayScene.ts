@@ -146,6 +146,11 @@ export class PlayScene extends Phaser.Scene {
     return this.sys.isActive() ? this.player.body?.velocity.length() ?? 0 : 0
   }
 
+  getPlayerVelocityForTest(): { x: number; y: number } {
+    const { x, y } = this.player.body!.velocity
+    return { x, y }
+  }
+
   getPlayerSizeForTest() {
     return {
       width: this.player.displayWidth, height: this.player.displayHeight,

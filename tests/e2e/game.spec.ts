@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { devices, expect, test, type Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 
 async function configureFirstRun(page: Page): Promise<void> {
@@ -344,7 +344,10 @@ for (const { name, screen, viewport, touch, scale } of [
   { name: 'narrow desktop window', screen: { width: 1440, height: 900 }, viewport: { width: 390, height: 844 }, touch: false, scale: 1 },
 ]) {
   test.describe(name, () => {
-    test.use({ contextOptions: { screen }, viewport, hasTouch: touch, isMobile: touch })
+    test.use({
+      contextOptions: { screen }, viewport, hasTouch: touch, isMobile: touch,
+      userAgent: name.startsWith('iPhone 14') ? devices['iPhone 14'].userAgent : undefined,
+    })
 
     test.beforeEach(async ({ page }) => {
       await page.addInitScript(() => {
@@ -374,11 +377,77 @@ for (const { name, screen, viewport, touch, scale } of [
     })
 
     if (name === 'iPhone 14 portrait') {
+      const speed = 145 * scale
+      for (const turn of [
+        { arrow: 'Nach oben', velocity: { x: 0, y: -speed } },
+        { arrow: 'Nach links', velocity: { x: -speed, y: 0 } },
+        { arrow: 'Nach unten', velocity: { x: 0, y: speed } },
+        { arrow: 'Nach rechts', velocity: { x: speed, y: 0 } },
+      ]) {
+        test(`coordinate taps steer ${turn.arrow} after portrait-landscape-portrait rotation`, async ({ page }) => {
+          await startMeadow(page)
+          const tapArrow = async (arrow: string) => {
+            const box = await page.getByRole('button', { name: arrow }).boundingBox()
+            expect(box).not.toBeNull()
+            await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2)
+          }
+          const preparation = turn.velocity.x === 0
+            ? { arrow: 'Nach rechts', velocity: { x: speed, y: 0 } }
+            : { arrow: 'Nach unten', velocity: { x: 0, y: speed } }
+          for (let rotation = 0; rotation < 3; rotation += 1) {
+            await tapArrow(preparation.arrow)
+            await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__!.playerVelocity())).toEqual(preparation.velocity)
+            await page.setViewportSize({ width: 750, height: 340 })
+            await expect(page.locator('canvas')).toHaveJSProperty('width', 750)
+            await page.setViewportSize({ width: 390, height: 664 })
+            await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
+            await tapArrow(turn.arrow)
+            await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__!.playerVelocity()), {
+              intervals: [16, 32, 50], timeout: 1_000,
+              message: `${turn.arrow} after rotation ${rotation + 1}`,
+            }).toEqual(turn.velocity)
+          }
+        })
+      }
+
+      for (const input of [
+        { type: 'touchstart', staleTarget: 'canvas' },
+        { type: 'pointerdown', staleTarget: '[data-direction="down"]' },
+      ] as const) {
+        test(`${input.type} uses the visible arrow coordinates despite a stale target after rotation`, async ({ page }) => {
+          await startMeadow(page)
+          await page.setViewportSize({ width: 750, height: 340 })
+          await expect(page.locator('canvas')).toHaveJSProperty('width', 750)
+          await page.setViewportSize({ width: 390, height: 664 })
+          await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
+          const box = await page.getByRole('button', { name: 'Nach oben' }).boundingBox()
+          expect(box).not.toBeNull()
+          await page.evaluate(({ type, staleTarget, x, y }) => {
+            const target = document.querySelector(staleTarget)!
+            if (type === 'pointerdown') {
+              target.dispatchEvent(new PointerEvent(type, {
+                bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, button: 0,
+                clientX: x, clientY: y,
+              }))
+            } else {
+              const touch = { identifier: 7, target, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY }
+              target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+                touches: [touch], changedTouches: [touch], targetTouches: [touch],
+              }))
+            }
+          }, { ...input, x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
+          await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__!.playerVelocity()), {
+            timeout: 1_000,
+          }).toEqual({ x: 0, y: -145 * scale })
+          await expect(page.getByRole('button', { name: 'Nach oben' })).toHaveClass(/is-pressed/)
+          await expect(page.getByRole('button', { name: 'Nach unten' })).not.toHaveClass(/is-pressed/)
+        })
+      }
+
       for (const missingEvent of [null, 'pointerdown', 'touchstart'] as const) {
         test(`touch arrows keep steering after repeated rotation (${missingEvent ?? 'no event'} missing)`, async ({ page }) => {
-          await startMeadow(page)
           if (missingEvent) {
-            await page.evaluate((type) => {
+            await page.addInitScript((type) => {
               document.addEventListener(type, (event) => {
                 if (event.target instanceof Element && event.target.closest('.control-button')) {
                   event.stopImmediatePropagation()
@@ -386,6 +455,7 @@ for (const { name, screen, viewport, touch, scale } of [
               }, { capture: true })
             }, missingEvent)
           }
+          await startMeadow(page)
 
           for (let rotation = 0; rotation < 3; rotation += 1) {
             for (const turn of [
@@ -410,16 +480,24 @@ for (const { name, screen, viewport, touch, scale } of [
       test('cancelled touch pointers release the arrow and allow another press after rotation', async ({ page }) => {
         await startMeadow(page)
         const up = page.getByRole('button', { name: 'Nach oben' })
-        await up.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 7, button: 0 })
-        await expect(up).toHaveClass(/is-pressed/)
+        const pressUp = async (pointerId: number) => {
+          const point = await up.evaluate((button) => {
+            const rect = button.getBoundingClientRect()
+            return { clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 }
+          })
+          await up.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId, button: 0, ...point })
+          await expect(up).toHaveClass(/is-pressed/)
+        }
+        await pressUp(7)
         await page.setViewportSize({ width: 750, height: 340 })
-        await up.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 7 })
+        await expect(up).not.toHaveClass(/is-pressed/)
+        await pressUp(8)
+        await up.dispatchEvent('pointercancel', { pointerType: 'touch', pointerId: 8 })
         await expect(up).not.toHaveClass(/is-pressed/)
         await page.setViewportSize({ width: 390, height: 664 })
         const before = await playerPosition(page)
-        await up.dispatchEvent('pointerdown', { pointerType: 'touch', pointerId: 8, button: 0 })
-        await expect(up).toHaveClass(/is-pressed/)
-        await up.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 8 })
+        await pressUp(9)
+        await up.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 9 })
         await expect(up).not.toHaveClass(/is-pressed/)
         await expect.poll(async () => (await playerPosition(page)).y, { timeout: 1_000 }).toBeLessThan(before.y - 6)
       })

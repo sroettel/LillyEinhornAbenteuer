@@ -34,7 +34,7 @@ Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnun
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 
-Die Richtungstasten werten Touch- und Pointer-Ereignisse unabhängig voneinander aus, damit auch beim Wechsel der Handy-Ausrichtung ein ausbleibender Ereignistyp die Steuerung nicht blockiert. Abgebrochene Berührungen lösen den gedrückten Zustand ebenfalls wieder auf.
+Die Richtungstasten gleichen Touch- und Pointer-Koordinaten mit ihren aktuellen sichtbaren Flächen ab. So kann auch ein nach dem Drehen veraltetes Ereignisziel keine andere Pfeilrichtung auslösen oder eine Berührung auf der Spielfläche verschlucken. Beide Ereignistypen bleiben unabhängig nutzbar. Drehen, Fensterwechsel und abgebrochene Berührungen lösen den gedrückten Zustand wieder auf; beim Öffnen eines Menüs oder einer Pause werden die Spieleingabe-Listener entfernt.
 
 Die Spielfigur verwendet eine Galopp-Animation. Beim Laufen nach links oder rechts wird sie passend gespiegelt; bei Bewegungen nach oben oder unten bleibt die letzte Blickrichtung erhalten. Die Figur wird nicht gedreht. Krone und Flügel sind im passenden Vektorstil gezeichnet und folgen Kopf und Körper in jedem Animationsbild. Der Sternchen-Freund wechselt mit der Blickrichtung die Seite; die freigeschalteten Zauberspuren bleiben erhalten. Bei Pause, Rundenende oder Spielzeitlimit hält auch die Animation an.
 
