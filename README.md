@@ -19,7 +19,7 @@ Das Einhorn bewegt sich ohne Unterbrechung durch die aktuelle Welt und hinterlä
 Das Abenteuer besteht aus vier aufeinanderfolgenden Welten:
 
 1. **Wiese** - schaltet die Flügel frei
-2. **Wolken** - schaltet die Krone frei
+2. **Wolkenland** - schaltet die Krone frei
 3. **Zuckerland** - schaltet Sternenland und die Zauberspur frei: Regenbogen, Zuckerstreifen oder Sternenfunkeln
 4. **Sternenland** - schaltet den Sternchen-Freund frei, der neben dem Einhorn herfliegt und bei jedem Schatz jubelt
 
@@ -34,7 +34,9 @@ Nach jeder geschafften Welt führt **Anprobieren** direkt zur passenden Belohnun
 
 Eine direkte Kehrtwende in die entgegengesetzte Richtung ist nicht möglich.
 
-Auf kleinen Smartphone-Bildschirmen sind Einhorn, Zubehör und Regenbogenspur im Hoch- und Querformat auf 75 % skaliert. Das Einhorn bewegt sich dort entsprechend langsamer; die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Falls das Einhorn sonst außerhalb der neuen Spielfläche läge, wird es zusammen mit seiner Spur in den sichtbaren Bereich verschoben. Auf Tablets und PCs ändert sich die Skalierung nicht.
+Die Spielfigur verwendet eine Galopp-Animation. Beim Laufen nach links oder rechts wird sie passend gespiegelt; bei Bewegungen nach oben oder unten bleibt die letzte Blickrichtung erhalten. Die Figur wird nicht gedreht. Krone und Flügel sind im passenden Vektorstil gezeichnet und folgen Kopf und Körper in jedem Animationsbild. Der Sternchen-Freund wechselt mit der Blickrichtung die Seite; die freigeschalteten Zauberspuren bleiben erhalten. Bei Pause, Rundenende oder Spielzeitlimit hält auch die Animation an.
+
+Die Spielfigur samt Zubehör ist auf allen Geräten um 10 % größer als zuvor; auf Tablets und PCs misst sie damit 156,2 × 155,1 statt 142 × 141 Pixel. Auf kleinen Smartphone-Bildschirmen bleiben Einhorn und Zubehör im Hoch- und Querformat relativ zur Desktop-Darstellung auf 75 % skaliert und sind damit ebenfalls um 10 % vergrößert. Tempo, Kollisionsfläche und Regenbogenspur bleiben unverändert; auf Smartphones gelten weiterhin das langsamere Tempo und die schmalere Spur. Die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Falls das Einhorn sonst außerhalb der neuen Spielfläche läge, wird es zusammen mit seiner Spur in den sichtbaren Bereich verschoben.
 
 ## Als App auf dem Tablet ablegen
 
@@ -71,6 +73,14 @@ npm run dev
 
 Vite zeigt anschließend die lokale URL im Terminal an.
 
+### Animiertes Einhorn
+
+Die editierbare Vektorquelle der Spielfigur liegt in [`scripts/assets/unicorn.svg`](./scripts/assets/unicorn.svg) und enthält ausschließlich den Galopp. Die separate Test-Vorschau wurde entfernt und wird nicht veröffentlicht.
+
+Die Galopp-Grafik für das Spiel ist als transparente PNG-Sprite-Tabelle mit 48 Bildern eingecheckt. Zwei Galoppschritte bilden eine nahtlose 1,24-Sekunden-Schleife einschließlich der langsameren Schweifbewegung; die Augen bleiben dabei offen. Pro Bild sind die Befestigungspunkte für Krone und Flügel hinterlegt. Bei aktiviertem steigendem Tempo passt sich auch die Galoppfrequenz an, ohne die Smartphone-Skalierung zu verändern. Die rein optische Vergrößerung verändert weder Bewegungstempo noch Kollisionsfläche; gespeicherte Freischaltungen bleiben kompatibel.
+
+Nach Änderungen an SVG-Figur oder Galopp-Keyframes erzeugt `npm run generate:unicorn` die Grafik und die zugehörigen Ankerpunkte aus der Vektorquelle neu. Dafür wird das auch für die Browsertests verwendete Chromium benötigt. Der normale Build benötigt weder eine Test-Vorschau noch Bilderzeugung oder einen zusätzlichen Browser.
+
 Für die End-to-End-Tests wird einmalig Chromium benötigt:
 
 ```bash
@@ -84,6 +94,7 @@ npx playwright install chromium
 | `npm run dev` | Entwicklungsserver starten |
 | `npm run build` | TypeScript prüfen und Produktions-Build erstellen |
 | `npm run preview` | Produktions-Build lokal anzeigen |
+| `npm run generate:unicorn` | Galopp-Sprites und Zubehör-Anker aus der Vektorquelle erzeugen |
 | `npm test` | Unit-Tests mit Vitest ausführen |
 | `npm run test:e2e` | Browser-Tests mit Playwright ausführen |
 
@@ -113,6 +124,8 @@ tests/e2e/            Playwright-Browsertests
 **Musik:** “Morning” Kevin MacLeod ([incompetech.com](https://incompetech.com/music/royalty-free/music.html)). Lizenziert unter [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Die Aufnahme wird unverändert als Hintergrundmusik verwendet.
 
 **Bilder:** `Einhorn.png` und `LillyReady.png` wurden vom Projektinhaber mit Copilot-KI-Bildgenerierung erstellt, ausgewählt und für dieses private Projekt eingebunden.
+
+**Animierte Spielfigur:** Die SVG-Figur und die dazu passenden Flügel und Krone wurden mit Copilot als Vektorgrafiken gezeichnet. Die Galopp-Sprite-Tabelle wird daraus lokal erzeugt. Das bisherige `Einhorn.png` wird nicht mehr als Spielfigur geladen.
 
 **Schrift:** Der Menütitel verwendet [Fredoka](https://fonts.google.com/specimen/Fredoka) unter der SIL Open Font License 1.1. Die Webfont wird zusammen mit dem Spiel ausgeliefert, nicht von einem externen Font-Dienst geladen. Damit verwendet der Titel auf Windows, macOS und iPadOS dieselbe Schrift, unabhängig von installierten Systemschriften.
 

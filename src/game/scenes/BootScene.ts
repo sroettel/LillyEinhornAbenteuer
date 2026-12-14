@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { UNICORN_FRAME_SIZE, UNICORN_FRAMES, UNICORN_GALLOP_DURATION } from '../unicornFrames.ts'
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -6,56 +7,23 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image('unicorn', `${import.meta.env.BASE_URL}assets/Einhorn.png`)
+    this.load.spritesheet('unicorn-gallop', `${import.meta.env.BASE_URL}assets/unicorn-gallop.png`, {
+      frameWidth: UNICORN_FRAME_SIZE,
+      frameHeight: UNICORN_FRAME_SIZE,
+    })
+    this.load.svg('wings', `${import.meta.env.BASE_URL}assets/unicorn-wings.svg`, { width: 224, height: 200 })
+    this.load.svg('crown', `${import.meta.env.BASE_URL}assets/unicorn-crown.svg`, { width: 152, height: 104 })
   }
 
   create(): void {
-    this.createCosmeticTextures()
+    this.anims.create({
+      key: 'unicorn-gallop',
+      frames: this.anims.generateFrameNumbers('unicorn-gallop', { start: 0, end: UNICORN_FRAMES.length - 1 }),
+      duration: UNICORN_GALLOP_DURATION,
+      repeat: -1,
+    })
     this.createCollectibleTextures()
     this.scene.start('menu')
-  }
-
-  private createCosmeticTextures(): void {
-    const wings = this.make.graphics({ x: 0, y: 0 })
-    const upperWing = [
-      new Phaser.Geom.Point(102, 70), new Phaser.Geom.Point(82, 52),
-      new Phaser.Geom.Point(67, 29), new Phaser.Geom.Point(45, 13),
-      new Phaser.Geom.Point(14, 6), new Phaser.Geom.Point(25, 28),
-      new Phaser.Geom.Point(40, 48), new Phaser.Geom.Point(63, 65),
-      new Phaser.Geom.Point(84, 74),
-    ]
-    const lowerWing = [
-      new Phaser.Geom.Point(102, 72), new Phaser.Geom.Point(78, 60),
-      new Phaser.Geom.Point(56, 47), new Phaser.Geom.Point(32, 43),
-      new Phaser.Geom.Point(8, 51), new Phaser.Geom.Point(31, 64),
-      new Phaser.Geom.Point(55, 76), new Phaser.Geom.Point(80, 83),
-    ]
-    wings.fillStyle(0xd9c8ff, 1)
-    wings.fillPoints(lowerWing, true)
-    wings.fillStyle(0xffedf7, 1)
-    wings.fillPoints(upperWing, true)
-    wings.lineStyle(4, 0x9e4caa, 1)
-    wings.strokePoints(lowerWing, true)
-    wings.strokePoints(upperWing, true)
-    wings.lineStyle(3, 0xf28bb6, 0.9)
-    wings.lineBetween(25, 28, 84, 67)
-    wings.lineBetween(31, 57, 82, 71)
-    wings.generateTexture('wings', 112, 90)
-    wings.destroy()
-
-    const crown = this.make.graphics({ x: 0, y: 0 })
-    crown.fillStyle(0xffd45c)
-    crown.fillPoints([
-      new Phaser.Geom.Point(4, 24), new Phaser.Geom.Point(8, 4),
-      new Phaser.Geom.Point(19, 16), new Phaser.Geom.Point(30, 2),
-      new Phaser.Geom.Point(41, 16), new Phaser.Geom.Point(52, 4),
-      new Phaser.Geom.Point(56, 24),
-    ], true)
-    crown.fillRoundedRect(4, 22, 52, 10, 3)
-    crown.lineStyle(3, 0xb77716)
-    crown.strokeRoundedRect(4, 22, 52, 10, 3)
-    crown.generateTexture('crown', 60, 36)
-    crown.destroy()
   }
 
   private createCollectibleTextures(): void {

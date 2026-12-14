@@ -97,6 +97,10 @@ async function playerPosition(page: Page): Promise<{ x: number; y: number }> {
   return page.evaluate(() => window.__LILLIS_TEST__!.playerPosition())
 }
 
+async function playerVisual(page: Page) {
+  return page.evaluate(() => window.__LILLIS_TEST__!.playerVisual())
+}
+
 async function expectRainbowInRegion(
   page: Page,
   region: { left: number; right: number; top: number; bottom: number },
@@ -188,7 +192,7 @@ test('desktop setup, menu and gameplay render correctly', async ({ page }, testI
   await page.setViewportSize({ width: 1440, height: 900 })
   await configureFirstRun(page)
   await expect(page.locator('[data-world]')).toHaveCount(4)
-  await expect(page.getByRole('button', { name: /Wolken/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Wolkenland, gesperrt', exact: true })).toBeDisabled()
   await page.screenshot({ path: testInfo.outputPath('desktop-menu.png'), fullPage: true })
 
   await page.getByRole('button', { name: /^Wiese/ }).click()
@@ -223,6 +227,100 @@ test('desktop setup, menu and gameplay render correctly', async ({ page }, testI
   await page.screenshot({ path: testInfo.outputPath('desktop-game.png'), fullPage: true })
 })
 
+test('gallop follows horizontal turns, retains its facing vertically and freezes when stopped', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await configureFirstRun(page)
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeGreaterThan(0)
+  expect((await playerVisual(page)).texture).toBe('unicorn-gallop')
+  const firstFrame = (await playerVisual(page)).frame
+  await expect.poll(async () => (await playerVisual(page)).frame).not.toBe(firstFrame)
+
+  for (const turn of [
+    { key: 'ArrowUp', axis: 'y', direction: -1, flipped: false },
+    { key: 'ArrowLeft', axis: 'x', direction: -1, flipped: true },
+    { key: 'ArrowDown', axis: 'y', direction: 1, flipped: true },
+    { key: 'ArrowRight', axis: 'x', direction: 1, flipped: false },
+  ] as const) {
+    const before = await playerPosition(page)
+    await page.keyboard.press(turn.key)
+    await expect.poll(async () => turn.direction * ((await playerPosition(page))[turn.axis] - before[turn.axis])).toBeGreaterThan(8)
+    const visual = await playerVisual(page)
+    expect(visual.flipX).toBe(turn.flipped)
+    expect(visual.angle).toBe(0)
+  }
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  const paused = await playerVisual(page)
+  const position = await playerPosition(page)
+  await page.waitForTimeout(150)
+  expect(await playerVisual(page)).toEqual(paused)
+  expect(await playerPosition(page)).toEqual(position)
+  await page.getByRole('button', { name: 'Weiterspielen' }).click()
+  await expect.poll(async () => (await playerVisual(page)).frame).not.toBe(paused.frame)
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.getByRole('button', { name: 'Zum Menü' }).click()
+  await page.getByRole('button', { name: /^Wiese/ }).click()
+  await collectLevel(page)
+  await expect(page.getByRole('heading', { name: 'Welt geschafft!' })).toBeVisible()
+  const finished = await playerVisual(page)
+  await page.waitForTimeout(150)
+  expect(await playerVisual(page)).toEqual(finished)
+})
+
+for (const device of [
+  { name: 'desktop', viewport: { width: 1024, height: 768 }, screen: { width: 1440, height: 900 }, touch: false, scale: 1.1 },
+  { name: 'phone', viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, touch: true, scale: .75 * 1.1 },
+]) {
+  test.describe(`galloping rewards on ${device.name}`, () => {
+    test.use({ viewport: device.viewport, contextOptions: { screen: device.screen }, hasTouch: device.touch, isMobile: device.touch })
+
+    test('crown and wings follow animated poses in both directions and remain still in pause', async ({ page }, testInfo) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('lillis-einhorn-state', JSON.stringify({
+          parent: { pinSalt: '00', pinHash: '00', timerMinutes: 0 },
+          completedWorlds: ['meadow', 'clouds', 'candy', 'starlight'],
+          cosmetics: { wings: true, crown: true },
+          equipped: { wings: true, crown: true, companion: true, trail: 'starlight' },
+        }))
+      })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Abenteuer starten' }).click()
+      await page.getByRole('button', { name: /^Wiese/ }).click()
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeGreaterThan(0)
+      const right = await playerVisual(page)
+      expect(right.crown!.x).toBeGreaterThan(15 * device.scale)
+      expect(right.crown!.y).toBeLessThan(-20 * device.scale)
+      expect(right.crown!.width).toBeCloseTo(27 * device.scale)
+      expect(right.wings!.width).toBeCloseTo(44 * device.scale)
+      expect(right.companion!.x).toBeLessThan(-50 * device.scale)
+      await expect.poll(async () => (await playerVisual(page)).crown!.y).not.toBe(right.crown!.y)
+      await expect.poll(async () => (await playerVisual(page)).wings!.angle).not.toBe(right.wings!.angle)
+
+      await page.getByRole('button', { name: 'Nach oben' }).click()
+      await page.getByRole('button', { name: 'Nach links' }).click()
+      await expect.poll(async () => (await playerVisual(page)).flipX).toBe(true)
+      const left = await playerVisual(page)
+      expect(left.crown!.x).toBeLessThan(-15 * device.scale)
+      expect(left.crown!.y).toBeLessThan(-20 * device.scale)
+      expect(left.wings!.flipX).toBe(true)
+      expect(left.crown!.flipX).toBe(true)
+      expect(left.companion!.x).toBeGreaterThan(50 * device.scale)
+      await page.getByRole('button', { name: 'Pause', exact: true }).click()
+      const paused = await playerVisual(page)
+      await page.waitForTimeout(150)
+      expect(await playerVisual(page)).toEqual(paused)
+      await page.locator('canvas').screenshot({
+        path: testInfo.outputPath('galloping-rewards.png'),
+        style: '.pause-screen { visibility: hidden }',
+      })
+      await page.getByRole('button', { name: 'Weiterspielen' }).click()
+      await expect.poll(async () => (await playerVisual(page)).frame).not.toBe(paused.frame)
+      expect(await page.evaluate(() => window.__LILLIS_TEST__!.collect())).toBe(true)
+      await expect.poll(async () => (await playerVisual(page)).companion!.width).toBeCloseTo(64 * .72 * device.scale)
+    })
+  })
+}
+
 test('mobile portrait keeps controls and canvas in view', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await configureFirstRun(page)
@@ -241,6 +339,7 @@ test('mobile portrait keeps controls and canvas in view', async ({ page }, testI
 for (const { name, screen, viewport, touch, scale } of [
   { name: 'iPhone 14 portrait', screen: { width: 390, height: 844 }, viewport: { width: 390, height: 664 }, touch: true, scale: 0.75 },
   { name: 'iPhone 14 landscape', screen: { width: 844, height: 390 }, viewport: { width: 750, height: 340 }, touch: true, scale: 0.75 },
+  { name: 'Android phone', screen: { width: 360, height: 800 }, viewport: { width: 360, height: 680 }, touch: true, scale: 0.75 },
   { name: 'iPad split view', screen: { width: 768, height: 1024 }, viewport: { width: 390, height: 844 }, touch: true, scale: 1 },
   { name: 'narrow desktop window', screen: { width: 1440, height: 900 }, viewport: { width: 390, height: 844 }, touch: false, scale: 1 },
 ]) {
@@ -262,13 +361,16 @@ for (const { name, screen, viewport, touch, scale } of [
       await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeGreaterThan(0)
     }
 
-    test('scales the player and pace only on a small touch screen', async ({ page }) => {
+    test('enlarges artwork by ten percent without changing pace or hitbox', async ({ page }) => {
       await startMeadow(page)
       await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeCloseTo(145 * scale)
       const size = await page.evaluate(() => window.__LILLIS_TEST__!.playerSize())
-      expect(size.width).toBeCloseTo(142 * scale)
-      expect(size.height).toBeCloseTo(141 * scale)
+      expect(size.width).toBeCloseTo(142 * scale * 1.1)
+      expect(size.height).toBeCloseTo(141 * scale * 1.1)
       expect(size.hitboxWidth).toBeCloseTo(800 / 844 * 142 * scale)
+      expect(size.hitboxHeight).toBeCloseTo(790 / 837 * 141 * scale)
+      expect(size.hitboxCenterX).toBeCloseTo(0)
+      expect(size.hitboxCenterY).toBeCloseTo(1.5 / 837 * 141 * scale)
     })
 
     if (name === 'iPhone 14 portrait') {
@@ -512,7 +614,7 @@ test('four worlds unlock in order and cosmetics persist', async ({ page }) => {
   await back.click()
   await page.getByRole('button', { name: 'Zum Menü' }).click()
   await expect(page.getByRole('button', { name: /Wiese, geschafft/ })).toBeEnabled()
-  await expect(page.getByRole('button', { name: /Wolken, geschafft/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Wolkenland, geschafft', exact: true })).toBeEnabled()
   await expect(page.getByRole('button', { name: /Zuckerland, geschafft/ })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Sternenland, geschafft' })).toBeEnabled()
 

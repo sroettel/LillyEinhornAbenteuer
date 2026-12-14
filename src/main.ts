@@ -33,6 +33,7 @@ if (import.meta.env.MODE === 'test') {
     playerPosition: () => (game.scene.getScene('play') as PlayScene).getPlayerPositionForTest(),
     playerSize: () => (game.scene.getScene('play') as PlayScene).getPlayerSizeForTest(),
     playerSpeed: () => (game.scene.getScene('play') as PlayScene).getPlayerSpeedForTest(),
+    playerVisual: () => (game.scene.getScene('play') as PlayScene).getPlayerVisualForTest(),
   }
 }
 
@@ -50,6 +51,7 @@ declare global {
       playerPosition: () => { x: number; y: number }
       playerSize: () => ReturnType<PlayScene['getPlayerSizeForTest']>
       playerSpeed: () => number
+      playerVisual: () => ReturnType<PlayScene['getPlayerVisualForTest']>
     }
   }
 }

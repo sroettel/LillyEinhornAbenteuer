@@ -13,7 +13,7 @@ export interface WorldDefinition {
 
 export const WORLDS: readonly WorldDefinition[] = [
   { id: 'meadow', name: 'Wiese', symbol: '🌼', sky: 0xaeeaf1, ground: 0x74cf8a, accent: 0xffd45c, collectible: 'star' },
-  { id: 'clouds', name: 'Wolken', symbol: '☁', sky: 0x7ed7e5, ground: 0xeefbff, accent: 0xf48aae, collectible: 'heart' },
+  { id: 'clouds', name: 'Wolkenland', symbol: '☁', sky: 0x7ed7e5, ground: 0xeefbff, accent: 0xf48aae, collectible: 'heart' },
   { id: 'candy', name: 'Zuckerland', symbol: '🍭', sky: 0xffd8e6, ground: 0xa9e2cb, accent: 0xf3b43d, collectible: 'orb' },
   { id: 'starlight', name: 'Sternenland', symbol: '🌙', sky: 0x34275f, ground: 0x59488a, accent: 0xffde92, collectible: 'star' },
 ] as const

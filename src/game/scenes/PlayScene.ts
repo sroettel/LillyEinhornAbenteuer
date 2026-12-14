@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { TRAIL_STYLES } from '../../config/trailStyles.ts'
 import { COLLECTIBLES_PER_LEVEL, COLLECTIBLE_KINDS, getWorld, WORLDS, type CollectibleKind, type WorldId } from '../../config/worlds.ts'
 import { GAME_EVENTS, type StartWorldRequest, type TouchDirectionEvent } from '../events.ts'
+import { UNICORN_FRAME_SIZE, UNICORN_FRAMES } from '../unicornFrames.ts'
 
 interface TrailPoint { x: number; y: number; startsSegment?: boolean; sparkles?: boolean }
 
@@ -11,10 +12,11 @@ const TRAIL_COLLISION_DISTANCE = 30
 const SAFE_TRAIL_POINTS = 12
 const COMPANION_SCALE = 0.72
 const PHONE_SCALE = 0.75
+const UNICORN_VISUAL_SCALE = 1.1
 const PHONE_SCREEN_SHORT_SIDE = 520
 
 export class PlayScene extends Phaser.Scene {
-  private player!: Phaser.Physics.Arcade.Image
+  private player!: Phaser.Physics.Arcade.Sprite
   private wings?: Phaser.GameObjects.Image
   private crown?: Phaser.GameObjects.Image
   private companion?: Phaser.GameObjects.Image
@@ -24,6 +26,7 @@ export class PlayScene extends Phaser.Scene {
   private trail!: Phaser.GameObjects.Graphics
   private worldId: WorldId = 'meadow'
   private gameplayScale = 1
+  private visualScale = 1
   private moveSpeed = BASE_MOVE_SPEED
   private collected = 0
   private trailPoints: TrailPoint[] = []
@@ -42,6 +45,7 @@ export class PlayScene extends Phaser.Scene {
     const shortSide = Math.min(window.screen.width, window.screen.height)
     const isPhone = shortSide <= PHONE_SCREEN_SHORT_SIDE && window.matchMedia('(pointer: coarse)').matches
     this.gameplayScale = isPhone ? PHONE_SCALE : 1
+    this.visualScale = this.gameplayScale * UNICORN_VISUAL_SCALE
     const speed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
     this.moveSpeed = speed * this.gameplayScale
     this.collected = 0
@@ -51,18 +55,26 @@ export class PlayScene extends Phaser.Scene {
     this.heading.set(1, 0)
     this.roundEnded = false
     this.startsNewTrailSegment = false
-    this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(1).setScale(0.92 * this.gameplayScale) : undefined
-    this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(3).setScale(0.95 * this.gameplayScale) : undefined
-    this.companion = data.companion ? this.add.image(0, 0, 'star-companion').setDepth(3).setScale(COMPANION_SCALE * this.gameplayScale) : undefined
+    this.wings = data.wings ? this.add.image(0, 0, 'wings').setDepth(3).setDisplaySize(44 * this.visualScale, 39.3 * this.visualScale) : undefined
+    this.crown = data.crown ? this.add.image(0, 0, 'crown').setDepth(4).setOrigin(0.5, 47 / 52).setDisplaySize(27 * this.visualScale, 18.5 * this.visualScale) : undefined
+    this.companion = data.companion ? this.add.image(0, 0, 'star-companion').setDepth(4).setScale(COMPANION_SCALE * this.visualScale) : undefined
   }
 
   create(): void {
     this.background = this.add.graphics().setDepth(-10)
     this.trail = this.add.graphics().setDepth(-1)
     this.drawWorld()
-    this.player = this.physics.add.image(this.scale.width * 0.32, this.scale.height * 0.55, 'unicorn')
-    this.player.setDisplaySize(142 * this.gameplayScale, 141 * this.gameplayScale).setDepth(2)
-    this.player.body?.setSize(800, 790).setOffset(22, 25)
+    this.player = this.physics.add.sprite(this.scale.width * 0.32, this.scale.height * 0.55, 'unicorn-gallop').play('unicorn-gallop')
+    this.player.setDisplaySize(142 * this.visualScale, 141 * this.visualScale).setDepth(2)
+    // Keep the original world-space hitbox and its center when enlarging only the artwork.
+    const hitboxScale = this.gameplayScale / this.visualScale
+    const frameCenter = UNICORN_FRAME_SIZE / 2
+    this.player.body?.setSize(800 / 844 * UNICORN_FRAME_SIZE * hitboxScale, 790 / 837 * UNICORN_FRAME_SIZE * hitboxScale)
+      .setOffset(
+        frameCenter + (22 / 844 * UNICORN_FRAME_SIZE - frameCenter) * hitboxScale,
+        frameCenter + (25 / 837 * UNICORN_FRAME_SIZE - frameCenter) * hitboxScale,
+      )
+    this.player.anims.timeScale = this.moveSpeed / (BASE_MOVE_SPEED * this.gameplayScale)
     this.updateCosmetics(0)
     this.cursors = this.input.keyboard?.createCursorKeys() ?? ({} as Phaser.Types.Input.Keyboard.CursorKeys)
     this.spawnCollectible()
@@ -134,8 +146,25 @@ export class PlayScene extends Phaser.Scene {
     return this.sys.isActive() ? this.player.body?.velocity.length() ?? 0 : 0
   }
 
-  getPlayerSizeForTest(): { width: number; height: number; hitboxWidth: number | undefined } {
-    return { width: this.player.displayWidth, height: this.player.displayHeight, hitboxWidth: this.player.body?.width }
+  getPlayerSizeForTest() {
+    return {
+      width: this.player.displayWidth, height: this.player.displayHeight,
+      hitboxWidth: this.player.body?.width, hitboxHeight: this.player.body?.height,
+      hitboxCenterX: this.player.body ? this.player.body.x + this.player.body.width / 2 - this.player.x : undefined,
+      hitboxCenterY: this.player.body ? this.player.body.y + this.player.body.height / 2 - this.player.y : undefined,
+    }
+  }
+
+  getPlayerVisualForTest() {
+    const cosmetic = (image?: Phaser.GameObjects.Image) => image ? {
+      x: image.x - this.player.x, y: image.y - this.player.y,
+      angle: image.angle, width: image.displayWidth, flipX: image.flipX,
+    } : null
+    return {
+      texture: this.player.texture.key, frame: Number(this.player.frame.name),
+      flipX: this.player.flipX, angle: this.player.angle,
+      wings: cosmetic(this.wings), crown: cosmetic(this.crown), companion: cosmetic(this.companion),
+    }
   }
 
   private drawWorld(): void {
@@ -225,8 +254,8 @@ export class PlayScene extends Phaser.Scene {
     this.sparkle(x, y)
     if (this.companion) {
       this.tweens.killTweensOf(this.companion)
-      this.companion.setScale(COMPANION_SCALE * this.gameplayScale).setAngle(0)
-      this.tweens.add({ targets: this.companion, scale: this.gameplayScale, angle: -16, duration: 180, yoyo: true, ease: 'Sine.inOut' })
+      this.companion.setScale(COMPANION_SCALE * this.visualScale).setAngle(0)
+      this.tweens.add({ targets: this.companion, scale: this.visualScale, angle: -16, duration: 180, yoyo: true, ease: 'Sine.inOut' })
     }
     this.cameras.main.flash(120, 255, 244, 180, false)
     this.game.events.emit(GAME_EVENTS.progress, this.collected)
@@ -234,6 +263,8 @@ export class PlayScene extends Phaser.Scene {
     if (this.collected >= COLLECTIBLES_PER_LEVEL) {
       this.roundEnded = true
       this.player.setVelocity(0)
+      this.player.anims.pause()
+      this.updateCosmetics(this.time.now)
       this.physics.pause()
       this.game.events.emit(GAME_EVENTS.levelComplete, this.worldId)
       return
@@ -243,22 +274,30 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateCosmetics(time: number): void {
-    const scale = this.gameplayScale
+    const scale = this.visualScale
+    const frame = Number(this.player.frame.name)
+    const pose = UNICORN_FRAMES[frame]
     if (this.wings) {
-      const wingOffsetX = this.player.flipX ? 44 : -44
-      this.wings.setPosition(this.player.x + wingOffsetX * scale, this.player.y - 32 * scale)
-      this.wings.setFlipX(this.player.flipX)
+      this.wings.setOrigin(this.player.flipX ? 0.1 : 0.9, 0.82)
+      this.attachCosmetic(this.wings, pose.wings, Math.sin(frame / 24 * Math.PI * 2) * 7)
     }
     if (this.crown) {
-      const crownOffsetX = this.player.flipX ? -38 : 38
-      this.crown.setPosition(this.player.x + crownOffsetX * scale, this.player.y - 69 * scale)
-      this.crown.setFlipX(this.player.flipX)
-      this.crown.setAngle(this.player.flipX ? -6 : 6)
+      this.attachCosmetic(this.crown, pose.crown)
     }
     if (this.companion) {
-      const offsetX = this.player.flipX ? 66 : -66
-      this.companion.setPosition(this.player.x + offsetX * scale, this.player.y + (-62 + Math.sin(time / 300) * 6) * scale)
+      const offsetX = this.player.flipX ? 68 : -68
+      this.companion.setPosition(this.player.x + offsetX * scale, this.player.y + (-46 + Math.sin(time / 300) * 6) * scale)
     }
+  }
+
+  private attachCosmetic(image: Phaser.GameObjects.Image, anchor: typeof UNICORN_FRAMES[number]['crown'], angleOffset = 0): void {
+    const facing = this.player.flipX ? -1 : 1
+    const x = anchor.x * this.player.displayWidth * facing
+    const y = anchor.y * this.player.displayHeight
+    const cos = Math.cos(this.player.rotation)
+    const sin = Math.sin(this.player.rotation)
+    image.setPosition(this.player.x + x * cos - y * sin, this.player.y + x * sin + y * cos)
+    image.setFlipX(this.player.flipX).setAngle(this.player.angle + (anchor.angle + angleOffset) * facing)
   }
 
   private steer(direction: TouchDirectionEvent['direction']): void {
@@ -348,6 +387,7 @@ export class PlayScene extends Phaser.Scene {
   private endGame(): void {
     this.roundEnded = true
     this.player.setVelocity(0)
+    this.player.anims.pause()
     this.physics.pause()
     this.tweens.add({
       targets: this.player,
@@ -356,6 +396,7 @@ export class PlayScene extends Phaser.Scene {
       yoyo: true,
       repeat: 3,
       ease: 'Sine.inOut',
+      onUpdate: () => this.updateCosmetics(this.time.now),
       onComplete: () => {
         this.player.setAngle(0)
         this.game.events.emit(GAME_EVENTS.gameOver, this.worldId)

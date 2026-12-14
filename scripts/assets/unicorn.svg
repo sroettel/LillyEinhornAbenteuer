@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="unicorn" viewBox="0 0 560 460">
+  <title>Lilly im Galopp</title>
+  <style>
+    .unicorn { --cycle: .62s; }
+    .body-bob { transform-origin: 280px 290px; animation: body-gallop var(--cycle) ease-in-out infinite; }
+    .leg { transform-box: view-box; animation: leg-stride var(--cycle) ease-in-out infinite; }
+    .leg--back-near { transform-origin: 210px 285px; --phase: -.1; --swing: 40deg; }
+    .leg--front-near { transform-origin: 318px 288px; --phase: -.45; --swing: 36deg; }
+    .leg--back-far { transform-origin: 211px 289px; --phase: -.22; --swing: 38deg; }
+    .leg--front-far { transform-origin: 329px 286px; --phase: -.57; --swing: 34deg; }
+    .leg, .shin { animation-delay: calc(var(--cycle) * var(--phase)); }
+    .shin { transform-box: view-box; animation-name: knee-flex; animation-duration: var(--cycle); animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+    .leg--back-near .shin { transform-origin: 197px 339px; }
+    .leg--back-far .shin { transform-origin: 204px 340px; }
+    .leg--front-near .shin { transform-origin: 315px 340px; }
+    .leg--front-far .shin { transform-origin: 325px 339px; }
+    .tail { transform-origin: 176px 253px; animation: tail-swish calc(var(--cycle) * 2) ease-in-out infinite; }
+    .head { transform-origin: 351px 216px; animation: head-nod var(--cycle) ease-in-out infinite; }
+    .mane-back { transform-origin: 341px 169px; animation: mane-flow var(--cycle) ease-in-out infinite; }
+    .mane-front { transform-origin: 343px 171px; animation: mane-flow var(--cycle) ease-in-out infinite reverse; }
+    .forelock { transform-origin: 358px 145px; animation: forelock-flow var(--cycle) ease-in-out infinite; }
+    @keyframes body-gallop { 0%, 100% { transform: translateY(0) rotate(2deg); } 45% { transform: translateY(-19px) rotate(-3deg); } 75% { transform: translateY(-5px) rotate(1deg); } }
+    @keyframes leg-stride { 0%, 100% { transform: rotate(var(--swing)); } 50% { transform: rotate(calc(var(--swing) * -1)); } }
+    @keyframes knee-flex { 0%, 25%, 100% { transform: rotate(0); } 60% { transform: rotate(38deg); } 80% { transform: rotate(14deg); } }
+    @keyframes tail-swish { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(-8deg); } }
+    @keyframes head-nod { 0%, 100% { transform: rotate(1deg); } 50% { transform: rotate(-2.5deg); } }
+    @keyframes mane-flow { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-5deg); } }
+    @keyframes forelock-flow { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+  </style>
+  <defs>
+    <linearGradient id="coat" x1="0" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fffefa" />
+      <stop offset=".55" stop-color="#fff9fc" />
+      <stop offset="1" stop-color="#dedbf4" />
+    </linearGradient>
+    <linearGradient id="far-coat" x2=".8" y2="1">
+      <stop stop-color="#e6dff3" /><stop offset="1" stop-color="#c5bcdc" />
+    </linearGradient>
+    <linearGradient id="hair" x1=".1" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffc0de" /><stop offset=".4" stop-color="#ee91cf" />
+      <stop offset=".72" stop-color="#af90e8" /><stop offset="1" stop-color="#85d7f0" />
+    </linearGradient>
+    <linearGradient id="hair-light" x2=".8" y2="1">
+      <stop stop-color="#ffe2f0" /><stop offset=".5" stop-color="#f8add9" /><stop offset="1" stop-color="#bdacf4" />
+    </linearGradient>
+    <linearGradient id="gold" x2=".9" y2="1">
+      <stop stop-color="#fff4b0" /><stop offset=".4" stop-color="#ffdc72" /><stop offset="1" stop-color="#e9a43e" />
+    </linearGradient>
+    <linearGradient id="eye" x2=".2" y2="1">
+      <stop stop-color="#464077" /><stop offset=".55" stop-color="#687dc1" /><stop offset="1" stop-color="#80d7ee" />
+    </linearGradient>
+    <radialGradient id="cheek">
+      <stop stop-color="#f4a8cc" stop-opacity=".75" /><stop offset="1" stop-color="#f4a8cc" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <g class="body-bob" stroke="#9583b3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <g class="tail">
+      <path d="M184 251 C146 194 83 214 93 270 C98 302 133 312 103 344 C78 370 44 346 61 329 C24 340 39 395 85 396 C153 398 173 330 150 293 C133 266 160 252 184 271Z" fill="url(#hair)" />
+      <path d="M164 240 C118 220 107 252 126 282 C158 333 115 384 79 378 C122 366 134 335 115 302 C91 261 107 225 145 232" fill="url(#hair-light)" stroke="none" />
+      <path d="M66 372 C101 389 145 349 133 312 M113 244 C102 267 126 282 130 297" fill="none" stroke="#fff0fa" stroke-width="5" opacity=".7" />
+      <path d="M71 387 C124 410 168 346 146 302" fill="none" stroke="#8672c4" opacity=".55" />
+    </g>
+    <g class="leg leg--back-far">
+      <path d="M216 282 C236 285 230 320 216 342 L198 349 Q182 329 190 300Z" fill="url(#far-coat)" />
+      <g class="shin">
+        <path d="M198 332 Q219 329 216 346 L228 397 Q223 409 202 402 L185 352Z" fill="url(#far-coat)" />
+        <path d="M200 390 Q214 397 227 390 L235 407 Q216 421 197 407Z" fill="url(#gold)" stroke="#c89a54" />
+        <path d="M205 396 L208 406" stroke="#fff5c3" stroke-width="4" />
+      </g>
+    </g>
+    <g class="leg leg--front-far">
+      <path d="M324 278 Q349 270 348 299 L337 344 L315 344 Q308 312 313 291Z" fill="url(#far-coat)" />
+      <g class="shin">
+        <path d="M316 333 Q335 327 337 344 L345 398 Q331 410 316 399 L307 349Z" fill="url(#far-coat)" />
+        <path d="M315 390 Q332 397 344 389 L353 406 Q334 419 314 407Z" fill="url(#gold)" stroke="#c89a54" />
+        <path d="M323 396 L326 406" stroke="#fff5c3" stroke-width="4" />
+      </g>
+    </g>
+    <path d="M177 246 C195 222 227 224 254 234 C285 243 297 235 309 214 C321 192 329 173 349 168 C387 168 395 213 379 249 C367 278 350 305 313 315 C274 328 250 306 221 313 C179 323 151 286 177 246Z" fill="url(#coat)" />
+    <path d="M193 246 C215 235 239 243 252 249" fill="none" stroke="#fff" stroke-width="9" opacity=".9" />
+    <path d="M237 300 Q274 313 298 304" fill="none" stroke="#c9bbdf" opacity=".5" />
+    <g class="leg leg--back-near">
+      <path d="M194 276 C230 262 244 299 222 328 L205 348 L181 337 Q204 310 187 299Z" fill="url(#coat)" />
+      <g class="shin">
+        <path d="M186 329 Q206 327 207 345 L192 390 Q190 402 201 408 Q185 420 166 410 C164 399 170 389 173 381Z" fill="url(#coat)" />
+        <path d="M169 397 Q180 406 196 398 L205 414 Q186 428 164 415Z" fill="url(#gold)" stroke="#c89a54" />
+        <path d="M174 405 L174 414" stroke="#fff5c3" stroke-width="4" />
+      </g>
+    </g>
+    <g class="leg leg--front-near">
+      <path d="M307 283 Q327 272 336 289 C342 305 330 325 327 345 Q315 354 302 342 L298 304" fill="url(#coat)" />
+      <g class="shin">
+        <path d="M303 334 Q317 329 328 341 L323 389 Q321 399 334 406 Q319 419 298 410 L299 352" fill="url(#coat)" />
+        <path d="M299 398 Q315 405 330 397 L340 414 Q319 428 296 415Z" fill="url(#gold)" stroke="#c89a54" />
+        <path d="M304 405 L306 415" stroke="#fff5c3" stroke-width="4" />
+      </g>
+    </g>
+    <g class="mane-back">
+      <path d="M349 151 C319 144 290 163 295 194 C267 207 286 231 277 248 C265 267 286 289 304 280 C294 304 322 315 337 296 C351 278 323 254 338 239 C358 219 334 198 351 182Z" fill="url(#hair)" />
+      <path d="M325 166 C295 185 323 204 305 226 C285 250 321 262 310 282" fill="none" stroke="#ffe0f0" stroke-width="10" />
+      <path d="M301 204 C284 226 304 233 294 248 M326 249 C314 267 339 279 325 295" fill="none" stroke="#9576c1" opacity=".65" />
+    </g>
+    <g class="head">
+      <path d="M338 164 C324 146 324 122 339 112 Q361 118 369 146" fill="url(#coat)" />
+      <path d="M340 151 Q333 134 340 124 Q354 132 356 148" fill="#eaa3cb" stroke="none" />
+      <path d="M347 154 C371 130 407 139 416 165 L424 181 C451 181 466 194 462 210 C458 231 431 239 411 229 C399 246 370 242 352 223 C330 204 328 175 347 154Z" fill="url(#coat)" />
+      <path d="M412 189 C433 178 463 189 462 207 C463 227 432 237 414 222 Q402 208 412 189Z" fill="#f3b4d2" stroke="#ce8fb5" />
+      <ellipse cx="446" cy="200" rx="3.3" ry="5" fill="#b46f9c" stroke="none" transform="rotate(-25 446 200)" />
+      <path d="M433 219 Q445 221 451 215" fill="none" stroke="#bc80a6" stroke-width="2" />
+      <ellipse cx="387" cy="213" rx="23" ry="16" fill="url(#cheek)" stroke="none" />
+      <g>
+        <ellipse cx="389" cy="182" rx="15" ry="20" fill="#fff" stroke="#75618f" stroke-width="2" />
+        <ellipse cx="393" cy="184" rx="10" ry="16" fill="url(#eye)" stroke="none" />
+        <ellipse cx="395" cy="181" rx="5.5" ry="11" fill="#3c365c" stroke="none" />
+        <ellipse cx="389" cy="175" rx="4" ry="5" fill="#fff" stroke="none" />
+        <circle cx="397" cy="191" r="2.5" fill="#fff" stroke="none" />
+      </g>
+      <path d="M375 173 Q386 157 402 170 M378 168 L373 162 M384 165 L381 159" fill="none" stroke="#66527f" stroke-width="3" />
+      <path d="M374 153 Q384 147 393 152" fill="none" stroke="#aa8eb7" stroke-width="2" />
+      <g class="horn">
+        <path d="M382 147 L409 86 Q413 79 414 90 L406 153Z" fill="url(#gold)" stroke="#c79b51" />
+        <path d="M389 132 L408 142 M395 118 L410 127 M401 105 L412 111" fill="none" stroke="#d6aa59" stroke-width="2" />
+        <path d="M389 142 L410 92" fill="none" stroke="#fff4c4" stroke-width="3" />
+      </g>
+      <g class="forelock">
+        <path d="M342 149 C350 127 382 129 399 146 C412 160 425 163 438 151 C441 172 420 181 405 171 C396 182 376 174 371 159 Q359 170 346 161Z" fill="url(#hair)" />
+        <path d="M350 146 C372 132 390 154 401 160 Q416 170 429 163" fill="none" stroke="#ffe0f1" stroke-width="6" />
+      </g>
+      <path d="M351 156 C333 149 322 123 331 103 C350 107 365 123 362 145Z" fill="url(#coat)" />
+      <path d="M349 145 Q334 130 336 115 Q351 122 354 138Z" fill="#efa8d1" stroke="none" />
+    </g>
+    <g class="mane-front">
+      <path d="M342 164 C323 185 349 207 334 227 C322 243 347 258 334 275 C362 269 366 245 351 230 C365 210 340 191 350 177Z" fill="url(#hair-light)" />
+      <path d="M340 182 C335 198 354 211 343 228 C335 241 354 251 342 265" fill="none" stroke="#fff0f8" stroke-width="4" opacity=".85" />
+    </g>
+    <path d="M266 264 C260 255 248 264 266 277 C284 264 272 255 266 264Z" fill="#edb4d6" stroke="none" />
+  </g>
+</svg>

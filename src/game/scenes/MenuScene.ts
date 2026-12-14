@@ -20,8 +20,7 @@ export class MenuScene extends Phaser.Scene {
         graphics.fillCircle(x + 42, y + 8, 34)
       }
     }
-    const unicorn = this.add.image(0, 0, 'unicorn').setDisplaySize(190, 189)
-    const unicornFloat = this.add.container(0, 0, unicorn)
+    const unicorn = this.add.sprite(0, 0, 'unicorn-gallop').play('unicorn-gallop')
     const positionUnicorn = () => {
       const isShortViewport = this.scale.height <= 700
       const size = isShortViewport ? 110 : 190
@@ -29,11 +28,10 @@ export class MenuScene extends Phaser.Scene {
         ? this.scale.height - 62
         : this.scale.height - 150
       unicorn.setDisplaySize(size, size)
-      unicornFloat.setPosition(this.scale.width / 2, y)
+      unicorn.setPosition(this.scale.width / 2, y)
     }
     drawBackground()
     positionUnicorn()
-    this.tweens.add({ targets: unicorn, y: -16, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
 
     const onResize = () => {
       drawBackground()
