@@ -336,6 +336,107 @@ test('mobile portrait keeps controls and canvas in view', async ({ page }, testI
   await page.screenshot({ path: testInfo.outputPath('mobile-game.png'), fullPage: true })
 })
 
+test.describe('tablet viewport changes', () => {
+  test.use({
+    hasTouch: true, isMobile: true, deviceScaleFactor: 1.125,
+    contextOptions: { screen: { width: 800, height: 1340 } },
+  })
+
+  for (const { name, from, to, random, moves } of [
+    { name: 'portrait to landscape', from: { width: 711, height: 1131 }, to: { width: 1191, height: 651 }, random: 0.99, moves: true },
+    { name: 'landscape to portrait', from: { width: 1191, height: 651 }, to: { width: 711, height: 1131 }, random: 0.99, moves: true },
+    { name: 'treasure already fits', from: { width: 711, height: 1131 }, to: { width: 1191, height: 651 }, random: 0.25, moves: false },
+  ]) {
+    test(`treasure remains reachable after rotation: ${name}`, async ({ page }) => {
+      await page.addInitScript((value) => { Math.random = () => value }, random)
+      await page.setViewportSize(from)
+      await configureFirstRun(page)
+      await page.getByRole('button', { name: /^Wiese/ }).tap()
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBe(145)
+      await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+      const before = await page.evaluate(() => window.__LILLIS_TEST__!.collectiblePosition())
+      expect(before).not.toBeNull()
+      if (moves) expect(before!.x > to.width || before!.y > to.height).toBe(true)
+
+      await page.setViewportSize(to)
+      await expect(page.locator('canvas')).toHaveJSProperty('width', to.width)
+      await expect(page.locator('canvas')).toHaveJSProperty('height', to.height)
+      const after = await page.evaluate(() => window.__LILLIS_TEST__!.collectiblePosition())
+      expect(after).not.toBeNull()
+      expect(after!.x - after!.width / 2).toBeGreaterThanOrEqual(0)
+      expect(after!.y - after!.height / 2).toBeGreaterThanOrEqual(0)
+      expect(after!.x + after!.width / 2).toBeLessThanOrEqual(to.width)
+      expect(after!.y + after!.height / 2).toBeLessThanOrEqual(to.height)
+      if (!moves) expect(after).toEqual(before)
+      const player = await playerPosition(page)
+      expect(Math.hypot(after!.x - player.x, after!.y - player.y)).toBeGreaterThan(180)
+
+      await page.getByRole('button', { name: 'Weiterspielen' }).tap()
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBe(145)
+      await expect(page.locator('.progress-dot.is-filled')).toHaveCount(0)
+      await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeInViewport({ ratio: 1 })
+    })
+  }
+
+  async function swipeParentPanelToBottom(page: Page): Promise<void> {
+    const panel = page.locator('.adult-panel')
+    await expect(panel).toBeInViewport({ ratio: 1 })
+    await panel.evaluate((element) => { element.scrollTop = 0 })
+    const box = (await panel.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    try {
+      for (let swipe = 0; swipe < 4; swipe += 1) {
+        const atBottom = await panel.evaluate((element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 1)
+        if (atBottom) break
+        const x = box.x + box.width - 16
+        const startY = box.y + box.height - 24
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] })
+        for (let step = 1; step <= 12; step += 1) {
+          const y = startY - (box.height - 48) * step / 12
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+          await page.waitForTimeout(20)
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      }
+    } finally {
+      await cdp.detach()
+    }
+    await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  }
+
+  for (const viewport of [{ width: 893, height: 473 }, { width: 711, height: 1131 }]) {
+    test(`parent forms stay usable with a reduced keyboard viewport at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Abenteuer starten' }).tap()
+      await expect(page.locator('.adult-panel')).toBeInViewport({ ratio: 1 })
+      await page.getByLabel('PIN', { exact: true }).fill('4826')
+      await page.setViewportSize({ width: viewport.width, height: 300 })
+      await swipeParentPanelToBottom(page)
+      const save = page.getByRole('button', { name: 'Speichern' })
+      await expect(save).toBeInViewport({ ratio: 1 })
+      await save.tap()
+      await page.setViewportSize(viewport)
+      await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+
+      await page.getByRole('button', { name: 'Eltern-Einstellungen' }).tap()
+      await page.getByLabel('PIN', { exact: true }).fill('4826')
+      await page.setViewportSize({ width: viewport.width, height: 300 })
+      await swipeParentPanelToBottom(page)
+      const open = page.getByRole('button', { name: 'Öffnen' })
+      await expect(open).toBeInViewport({ ratio: 1 })
+      await open.tap()
+      await expect(page.getByRole('heading', { name: 'Eltern-Einstellungen' })).toBeVisible()
+      await page.getByLabel('Spielzeit').selectOption('5')
+      await swipeParentPanelToBottom(page)
+      await expect(save).toBeInViewport({ ratio: 1 })
+      await save.tap()
+      await page.setViewportSize(viewport)
+      await expect(page.getByRole('heading', { name: 'Lilly', exact: true })).toBeVisible()
+    })
+  }
+})
+
 for (const { name, screen, viewport, touch, scale } of [
   { name: 'iPhone 14 portrait', screen: { width: 390, height: 844 }, viewport: { width: 390, height: 664 }, touch: true, scale: 0.75 },
   { name: 'iPhone 14 landscape', screen: { width: 844, height: 390 }, viewport: { width: 750, height: 340 }, touch: true, scale: 0.75 },

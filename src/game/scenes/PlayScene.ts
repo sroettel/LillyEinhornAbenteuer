@@ -101,6 +101,12 @@ export class PlayScene extends Phaser.Scene {
         this.player.setPosition(x, y)
         this.updateCosmetics(this.time.now)
       }
+      if (this.collectible?.active) {
+        const { left, right, top, bottom } = this.getCollectibleBounds()
+        if (this.collectible.x < left || this.collectible.x > right || this.collectible.y < top || this.collectible.y > bottom) {
+          this.positionCollectible(this.collectible)
+        }
+      }
       this.drawWorld()
     }
     this.game.events.on(GAME_EVENTS.touchDirection, onTouch)
@@ -136,6 +142,13 @@ export class PlayScene extends Phaser.Scene {
 
   getPlayerPositionForTest(): { x: number; y: number } {
     return { x: this.player.x, y: this.player.y }
+  }
+
+  getCollectiblePositionForTest() {
+    return this.collectible?.active ? {
+      x: this.collectible.x, y: this.collectible.y,
+      width: this.collectible.displayWidth, height: this.collectible.displayHeight,
+    } : null
   }
 
   getPlayerAngleForTest(): number {
@@ -233,20 +246,32 @@ export class PlayScene extends Phaser.Scene {
     const world = getWorld(this.worldId)
     const offset = COLLECTIBLE_KINDS.indexOf(world.collectible)
     const kind: CollectibleKind = COLLECTIBLE_KINDS[(this.collected + offset) % COLLECTIBLE_KINDS.length]
-    const margin = 82
-    const controlsWidth = Math.min(250, this.scale.width * 0.36)
-    const maxX = Math.max(margin, this.scale.width - controlsWidth)
-    let x = margin
-    let y = margin + 60
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      x = Phaser.Math.Between(margin, Math.floor(maxX))
-      y = Phaser.Math.Between(margin + 40, Math.max(margin + 40, this.scale.height - margin))
-      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 180) break
-    }
-    this.collectible = this.physics.add.image(x, y, kind).setDepth(1)
+    this.collectible = this.physics.add.image(0, 0, kind).setDepth(1)
+    this.positionCollectible(this.collectible)
     this.collectible.setCircle(30).setImmovable(true)
     this.tweens.add({ targets: this.collectible, angle: 10, scale: 1.12, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
     this.physics.add.overlap(this.player, this.collectible, () => this.collect())
+  }
+
+  private getCollectibleBounds() {
+    const margin = 82
+    const controlsWidth = Math.min(250, this.scale.width * 0.36)
+    return {
+      left: margin, right: Math.max(margin, this.scale.width - controlsWidth),
+      top: margin + 40, bottom: Math.max(margin + 40, this.scale.height - margin),
+    }
+  }
+
+  private positionCollectible(collectible: Phaser.Physics.Arcade.Image): void {
+    const { left, right, top, bottom } = this.getCollectibleBounds()
+    let x = left
+    let y = top
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      x = Phaser.Math.Between(left, Math.floor(right))
+      y = Phaser.Math.Between(top, bottom)
+      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 180) break
+    }
+    collectible.setPosition(x, y)
   }
 
   private collect(immediate = false): void {

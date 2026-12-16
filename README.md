@@ -40,6 +40,8 @@ Die Spielfigur verwendet eine Galopp-Animation. Beim Laufen nach links oder rech
 
 Die Spielfigur samt Zubehör ist auf allen Geräten um 10 % größer als zuvor; auf Tablets und PCs misst sie damit 156,2 × 155,1 statt 142 × 141 Pixel. Auf kleinen Smartphone-Bildschirmen bleiben Einhorn und Zubehör im Hoch- und Querformat relativ zur Desktop-Darstellung auf 75 % skaliert und sind damit ebenfalls um 10 % vergrößert. Tempo, Kollisionsfläche und Regenbogenspur bleiben unverändert; auf Smartphones gelten weiterhin das langsamere Tempo und die schmalere Spur. Die Richtungstasten bleiben gleich groß. Beim Drehen passen sich Spielfläche und Richtungstasten im laufenden Spiel an. Falls das Einhorn sonst außerhalb der neuen Spielfläche läge, wird es zusammen mit seiner Spur in den sichtbaren Bereich verschoben.
 
+Falls der aktuelle Schatz nach dem Drehen nicht mehr in den vorgesehenen Sammelbereich passt, wird derselbe Schatz innerhalb der neuen Spielfläche neu platziert. Dabei gelten dieselben Abstände wie beim normalen Erscheinen; der Sammelfortschritt bleibt unverändert. Bereits passend platzierte Schätze bleiben an ihrer Position.
+
 ## Als App auf dem Tablet ablegen
 
 Die über HTTPS bereitgestellte Seite kann mit dem bereitgestellten PNG als Symbol zum Home-Bildschirm hinzugefügt werden:
@@ -58,6 +60,8 @@ Beim ersten Start wird eine vierstellige PIN eingerichtet. Darüber kann eine Sp
 Mit **Steigendes Tempo** wird das Einhorn ab der zweiten Welt mit jeder Welt etwas schneller. Die Option ist standardmäßig aus und wird lokal gespeichert. Ohne sie bleibt das Tempo in allen Welten gleich.
 
 Die PIN-Eingabe ist standardmäßig verdeckt. Mit dem Auge neben dem Eingabefeld lässt sie sich zur Kontrolle ein- und wieder ausblenden. Die PIN wird nicht im Klartext gespeichert. Der Browser speichert ausschließlich einen lokal erzeugten Salt und einen SHA-256-Hash. Es werden keine Spiel- oder PIN-Daten an einen Server übertragen.
+
+Einrichtung, PIN-Abfrage und Eltern-Einstellungen sind auf kurzen Bildschirmen per Touch scrollbar. Unterstützte Android-Browser verkleinern beim Öffnen der Bildschirmtastatur auch den Layoutbereich, sodass die Formulare und ihre Schaltflächen innerhalb des verfügbaren Bereichs erreichbar bleiben.
 
 ## Lokale Entwicklung
 

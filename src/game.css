@@ -448,6 +448,7 @@ svg {
 }
 
 .adult-screen {
+  grid-template-rows: minmax(0, 1fr);
   color: #263d42;
   background: rgba(235, 246, 244, 0.96);
 }
@@ -516,7 +517,8 @@ svg {
   background: #f8fcfb;
 }
 
-.parent-settings {
+.adult-panel {
+  min-height: 0;
   max-height: 100%;
   overflow-y: auto;
   touch-action: pan-y;

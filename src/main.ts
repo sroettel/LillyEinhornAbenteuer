@@ -31,6 +31,7 @@ if (import.meta.env.MODE === 'test') {
     expireTimer: () => ui.expireTimerForTest(),
     playerAngle: () => (game.scene.getScene('play') as PlayScene).getPlayerAngleForTest(),
     playerPosition: () => (game.scene.getScene('play') as PlayScene).getPlayerPositionForTest(),
+    collectiblePosition: () => (game.scene.getScene('play') as PlayScene).getCollectiblePositionForTest(),
     playerSize: () => (game.scene.getScene('play') as PlayScene).getPlayerSizeForTest(),
     playerSpeed: () => (game.scene.getScene('play') as PlayScene).getPlayerSpeedForTest(),
     playerVelocity: () => (game.scene.getScene('play') as PlayScene).getPlayerVelocityForTest(),
@@ -50,6 +51,7 @@ declare global {
       expireTimer: () => void
       playerAngle: () => number
       playerPosition: () => { x: number; y: number }
+      collectiblePosition: () => ReturnType<PlayScene['getCollectiblePositionForTest']>
       playerSize: () => ReturnType<PlayScene['getPlayerSizeForTest']>
       playerSpeed: () => number
       playerVelocity: () => { x: number; y: number }
