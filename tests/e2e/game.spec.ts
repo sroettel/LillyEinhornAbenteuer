@@ -269,7 +269,7 @@ test('gallop follows horizontal turns, retains its facing vertically and freezes
 
 for (const device of [
   { name: 'desktop', viewport: { width: 1024, height: 768 }, screen: { width: 1440, height: 900 }, touch: false, scale: 1.1 },
-  { name: 'phone', viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, touch: true, scale: .75 * 1.1 },
+  { name: 'phone', viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, touch: true, scale: 390 / 834 * 1.1 },
 ]) {
   test.describe(`galloping rewards on ${device.name}`, () => {
     test.use({ viewport: device.viewport, contextOptions: { screen: device.screen }, hasTouch: device.touch, isMobile: device.touch })
@@ -351,8 +351,10 @@ test.describe('tablet viewport changes', () => {
       await page.addInitScript((value) => { Math.random = () => value }, random)
       await page.setViewportSize(from)
       await configureFirstRun(page)
+      const shortSide = await page.evaluate(() => Math.min(screen.width, screen.height))
+      const scale = shortSide < 768 ? shortSide / 834 : 1
       await page.getByRole('button', { name: /^Wiese/ }).tap()
-      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBe(145)
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeCloseTo(145 * scale)
       await page.getByRole('button', { name: 'Pause', exact: true }).tap()
       const before = await page.evaluate(() => window.__LILLIS_TEST__!.collectiblePosition())
       expect(before).not.toBeNull()
@@ -369,10 +371,10 @@ test.describe('tablet viewport changes', () => {
       expect(after!.y + after!.height / 2).toBeLessThanOrEqual(to.height)
       if (!moves) expect(after).toEqual(before)
       const player = await playerPosition(page)
-      expect(Math.hypot(after!.x - player.x, after!.y - player.y)).toBeGreaterThan(180)
+      expect(Math.hypot(after!.x - player.x, after!.y - player.y)).toBeGreaterThan(180 * scale)
 
       await page.getByRole('button', { name: 'Weiterspielen' }).tap()
-      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBe(145)
+      await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__?.playerSpeed())).toBeCloseTo(145 * scale)
       await expect(page.locator('.progress-dot.is-filled')).toHaveCount(0)
       await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeInViewport({ ratio: 1 })
     })
@@ -438,15 +440,20 @@ test.describe('tablet viewport changes', () => {
 })
 
 for (const { name, screen, viewport, touch, scale } of [
-  { name: 'iPhone 14 portrait', screen: { width: 390, height: 844 }, viewport: { width: 390, height: 664 }, touch: true, scale: 0.75 },
-  { name: 'iPhone 14 landscape', screen: { width: 844, height: 390 }, viewport: { width: 750, height: 340 }, touch: true, scale: 0.75 },
-  { name: 'Android phone', screen: { width: 360, height: 800 }, viewport: { width: 360, height: 680 }, touch: true, scale: 0.75 },
+  { name: 'iPhone 14 portrait', screen: { width: 390, height: 844 }, viewport: { width: 390, height: 664 }, touch: true, scale: 390 / 834 },
+  { name: 'iPhone 14 landscape', screen: { width: 844, height: 390 }, viewport: { width: 750, height: 340 }, touch: true, scale: 390 / 834 },
+  { name: 'Android phone', screen: { width: 360, height: 800 }, viewport: { width: 360, height: 680 }, touch: true, scale: 360 / 834 },
+  { name: 'Fire HD 8 landscape', screen: { width: 853, height: 533 }, viewport: { width: 853, height: 533 }, touch: true, scale: 533 / 834 },
+  { name: 'Fire HD 8 portrait', screen: { width: 533, height: 853 }, viewport: { width: 533, height: 853 }, touch: true, scale: 533 / 834 },
+  { name: 'Fire HD 8 2x density', screen: { width: 640, height: 400 }, viewport: { width: 640, height: 400 }, touch: true, scale: 400 / 834 },
+  { name: 'iPad Pro 11', screen: { width: 1194, height: 834 }, viewport: { width: 1194, height: 834 }, touch: true, scale: 1 },
   { name: 'iPad split view', screen: { width: 768, height: 1024 }, viewport: { width: 390, height: 844 }, touch: true, scale: 1 },
   { name: 'narrow desktop window', screen: { width: 1440, height: 900 }, viewport: { width: 390, height: 844 }, touch: false, scale: 1 },
 ]) {
   test.describe(name, () => {
     test.use({
       contextOptions: { screen }, viewport, hasTouch: touch, isMobile: touch,
+      deviceScaleFactor: name.includes('2x density') ? 2 : name.startsWith('Fire HD 8') ? 1.5 : 1,
       userAgent: name.startsWith('iPhone 14') ? devices['iPhone 14'].userAgent : undefined,
     })
 
@@ -475,7 +482,30 @@ for (const { name, screen, viewport, touch, scale } of [
       expect(size.hitboxHeight).toBeCloseTo(790 / 837 * 141 * scale)
       expect(size.hitboxCenterX).toBeCloseTo(0)
       expect(size.hitboxCenterY).toBeCloseTo(1.5 / 837 * 141 * scale)
+      const collectible = await page.evaluate(() => window.__LILLIS_TEST__!.collectiblePosition())
+      expect(collectible!.width).toBeGreaterThanOrEqual(64 * scale - 0.1)
+      expect(collectible!.width).toBeLessThanOrEqual(64 * scale * 1.12 + 0.1)
     })
+
+    if (name === 'Fire HD 8 landscape') {
+      test('keeps scale, speed and controls after rotation', async ({ page }) => {
+        await startMeadow(page)
+        const before = await page.evaluate(() => window.__LILLIS_TEST__!.playerSize())
+        for (const rotated of [{ width: 533, height: 853 }, viewport]) {
+          await page.setViewportSize(rotated)
+          await expect(page.locator('canvas')).toHaveJSProperty('width', rotated.width)
+          await expect(page.locator('canvas')).toHaveJSProperty('height', rotated.height)
+          const after = await page.evaluate(() => window.__LILLIS_TEST__!.playerSize())
+          expect(after.width).toBeCloseTo(before.width)
+          expect(after.height).toBeCloseTo(before.height)
+          expect(after.hitboxWidth!).toBeCloseTo(before.hitboxWidth!)
+          await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__!.playerSpeed())).toBeCloseTo(145 * scale)
+          await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeInViewport({ ratio: 1 })
+        }
+        await page.getByRole('button', { name: 'Nach oben' }).tap()
+        await expect.poll(() => page.evaluate(() => window.__LILLIS_TEST__!.playerVelocity())).toEqual({ x: 0, y: -145 * scale })
+      })
+    }
 
     if (name === 'iPhone 14 portrait') {
       const speed = 145 * scale
@@ -607,7 +637,7 @@ for (const { name, screen, viewport, touch, scale } of [
         await page.addInitScript(() => { Math.random = () => 0.99 })
         await startMeadow(page)
         await page.setViewportSize({ width: 750, height: 340 })
-        await expect.poll(async () => (await playerPosition(page)).x).toBeGreaterThan(410)
+        await expect.poll(async () => (await playerPosition(page)).x, { timeout: 8_000 }).toBeGreaterThan(410)
         await page.setViewportSize({ width: 390, height: 664 })
         await expect(page.locator('canvas')).toHaveJSProperty('width', 390)
         const before = await playerPosition(page)
@@ -636,26 +666,28 @@ for (const { name, screen, viewport, touch, scale } of [
         )
         expect(sizes).toEqual([360, 360])
       })
+    }
 
-      test('renders a narrower rainbow without reducing touch targets', async ({ page }) => {
+    if (name === 'iPhone 14 portrait' || name === 'Fire HD 8 landscape' || name === 'iPad Pro 11') {
+      test('scales the rainbow without reducing touch targets', async ({ page }) => {
         // Keep the first collectible away from the horizontal section of trail being measured.
         await page.addInitScript(() => { Math.random = () => 0.99 })
         await startMeadow(page)
         const start = await playerPosition(page)
-        await expect.poll(() => page.evaluate((startX) => {
-          if (window.__LILLIS_TEST__!.playerPosition().x < startX + 115) return false
+        await expect.poll(() => page.evaluate(({ startX, distance }) => {
+          if (window.__LILLIS_TEST__!.playerPosition().x < startX + distance) return false
           document.querySelector<HTMLButtonElement>('.pause-button')!.click()
           return true
-        }, start.x)).toBe(true)
+        }, { startX: start.x, distance: 115 * scale / 0.75 })).toBe(true)
         const stoppedAt = await playerPosition(page)
         const thickness = await expectRainbowInRegion(page, {
-          left: stoppedAt.x - 80,
-          right: stoppedAt.x - 60,
+          left: stoppedAt.x - 80 * scale / 0.75,
+          right: stoppedAt.x - 60 * scale / 0.75,
           top: start.y - 20,
           bottom: start.y + 34,
         })
-        expect(thickness).toBeGreaterThanOrEqual(26)
-        expect(thickness).toBeLessThanOrEqual(30)
+        expect(thickness).toBeGreaterThanOrEqual(Math.floor(26 * scale / 0.75) - 1)
+        expect(thickness).toBeLessThanOrEqual(Math.ceil(30 * scale / 0.75) + 1)
         await page.getByRole('button', { name: 'Weiterspielen' }).click()
         await expect(page.getByRole('navigation', { name: 'Einhorn bewegen' })).toBeInViewport({ ratio: 1 })
         const touchSizes = await page.locator('.control-button').evaluateAll((buttons) => buttons.map((button) => {

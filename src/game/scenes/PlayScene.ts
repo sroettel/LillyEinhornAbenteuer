@@ -11,9 +11,9 @@ const MOVE_SPEED_PER_WORLD = 15
 const TRAIL_COLLISION_DISTANCE = 30
 const SAFE_TRAIL_POINTS = 12
 const COMPANION_SCALE = 0.72
-const PHONE_SCALE = 0.75
 const UNICORN_VISUAL_SCALE = 1.1
-const PHONE_SCREEN_SHORT_SIDE = 520
+const TABLET_SCREEN_SHORT_SIDE = 768
+const IPAD_PRO_SHORT_SIDE = 834
 
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite
@@ -43,8 +43,8 @@ export class PlayScene extends Phaser.Scene {
     const worldIndex = WORLDS.findIndex((world) => world.id === this.worldId)
     // Use the screen rather than the viewport so rotation and tablet split view do not change the scale.
     const shortSide = Math.min(window.screen.width, window.screen.height)
-    const isPhone = shortSide <= PHONE_SCREEN_SHORT_SIDE && window.matchMedia('(pointer: coarse)').matches
-    this.gameplayScale = isPhone ? PHONE_SCALE : 1
+    const isSmallTouchScreen = shortSide < TABLET_SCREEN_SHORT_SIDE && window.matchMedia('(pointer: coarse)').matches
+    this.gameplayScale = isSmallTouchScreen ? shortSide / IPAD_PRO_SHORT_SIDE : 1
     this.visualScale = this.gameplayScale * UNICORN_VISUAL_SCALE
     const speed = data.increasingSpeed ? BASE_MOVE_SPEED + worldIndex * MOVE_SPEED_PER_WORLD : BASE_MOVE_SPEED
     this.moveSpeed = speed * this.gameplayScale
@@ -246,19 +246,19 @@ export class PlayScene extends Phaser.Scene {
     const world = getWorld(this.worldId)
     const offset = COLLECTIBLE_KINDS.indexOf(world.collectible)
     const kind: CollectibleKind = COLLECTIBLE_KINDS[(this.collected + offset) % COLLECTIBLE_KINDS.length]
-    this.collectible = this.physics.add.image(0, 0, kind).setDepth(1)
+    this.collectible = this.physics.add.image(0, 0, kind).setDepth(1).setScale(this.gameplayScale)
     this.positionCollectible(this.collectible)
     this.collectible.setCircle(30).setImmovable(true)
-    this.tweens.add({ targets: this.collectible, angle: 10, scale: 1.12, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
+    this.tweens.add({ targets: this.collectible, angle: 10, scale: 1.12 * this.gameplayScale, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' })
     this.physics.add.overlap(this.player, this.collectible, () => this.collect())
   }
 
   private getCollectibleBounds() {
-    const margin = 82
+    const margin = 82 * this.gameplayScale
     const controlsWidth = Math.min(250, this.scale.width * 0.36)
     return {
       left: margin, right: Math.max(margin, this.scale.width - controlsWidth),
-      top: margin + 40, bottom: Math.max(margin + 40, this.scale.height - margin),
+      top: margin + 40 * this.gameplayScale, bottom: Math.max(margin + 40 * this.gameplayScale, this.scale.height - margin),
     }
   }
 
@@ -269,7 +269,7 @@ export class PlayScene extends Phaser.Scene {
     for (let attempt = 0; attempt < 20; attempt += 1) {
       x = Phaser.Math.Between(left, Math.floor(right))
       y = Phaser.Math.Between(top, bottom)
-      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 180) break
+      if (Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) > 180 * this.gameplayScale) break
     }
     collectible.setPosition(x, y)
   }
@@ -344,9 +344,9 @@ export class PlayScene extends Phaser.Scene {
 
   private sparkle(x: number, y: number): void {
     for (let index = 0; index < 12; index += 1) {
-      const dot = this.add.circle(x, y, 5, index % 2 === 0 ? 0xffd45c : 0xffffff).setDepth(4)
+      const dot = this.add.circle(x, y, 5 * this.gameplayScale, index % 2 === 0 ? 0xffd45c : 0xffffff).setDepth(4)
       const angle = (index / 12) * Math.PI * 2
-      this.tweens.add({ targets: dot, x: x + Math.cos(angle) * 74, y: y + Math.sin(angle) * 74, alpha: 0, scale: 0.2, duration: 520, ease: 'Cubic.out', onComplete: () => dot.destroy() })
+      this.tweens.add({ targets: dot, x: x + Math.cos(angle) * 74 * this.gameplayScale, y: y + Math.sin(angle) * 74 * this.gameplayScale, alpha: 0, scale: 0.2, duration: 520, ease: 'Cubic.out', onComplete: () => dot.destroy() })
     }
   }
 
